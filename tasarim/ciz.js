@@ -2,6 +2,7 @@
 
 const path = require('node:path');
 const { loadFonts } = require('./lib/fonts');
+const { load3dAssets } = require('./lib/assets3d');
 const { buildMobileDoc } = require('./mobil');
 const { buildWebDoc } = require('./web');
 
@@ -11,11 +12,11 @@ function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function main() {
+async function main() {
   const rootDir = path.resolve(__dirname, '..');
   const outDir = path.join(rootDir, 'cikti');
 
-  console.log('Segoe UI fontlari yukleniyor...');
+  console.log('Fontlar yukleniyor (Bahnschrift, Segoe UI, Consolas)...');
   const fonts = loadFonts();
   console.log(
     `Yuklenen fontlar: ${Object.entries(fonts)
@@ -23,9 +24,23 @@ function main() {
       .join(', ')}`
   );
 
-  // 1. Mobil ana ekran (webdeki telefon maketi ayni ciktiyi kullanir)
+  // 3D render'lar (yoksa yer tutucu ile devam eder)
+  console.log('3D render dosyalari kontrol ediliyor...');
+  const assets3d = await load3dAssets(rootDir);
+  const loadedKeys = Object.entries(assets3d.images)
+    .filter(([, img]) => Boolean(img))
+    .map(([k]) => k);
+  const missingKeys = Object.entries(assets3d.images)
+    .filter(([, img]) => !img)
+    .map(([k]) => k);
+  console.log(
+    `  3D durum: ${loadedKeys.length ? `yuklendi [${loadedKeys.join(', ')}]` : 'yuklenen yok'}` +
+    `${missingKeys.length ? ` | yer tutucu [${missingKeys.join(', ')}]` : ''}`
+  );
+
+  // 1. Mobil ana ekran (webdeki telefon cercevesi ayni ciktiyi kullanir)
   console.log('Mobil ana ekran ciziliyor (390x844)...');
-  const mobileDoc = buildMobileDoc();
+  const mobileDoc = buildMobileDoc(assets3d);
   const mobilePsd = path.join(outDir, 'mobil-anasayfa.psd');
   const mobilePng = path.join(outDir, 'mobil-anasayfa.png');
   const mobileRes = mobileDoc.save(mobilePsd, mobilePng);
@@ -35,9 +50,9 @@ function main() {
     `${mobileRes.stats.groups} grup, ${mobileRes.stats.layers} katman (${mobileRes.stats.textLayers} metin)`
   );
 
-  // 2. Web ana sayfa
+  // 2. Web ana sayfa (1440 px genislik, yukseklik icerige gore)
   console.log('Web ana sayfa ciziliyor (1440px)...');
-  const webDoc = buildWebDoc(mobileRes.composite);
+  const webDoc = buildWebDoc(mobileRes.composite, assets3d);
   const webPsd = path.join(outDir, 'web-anasayfa.psd');
   const webPng = path.join(outDir, 'web-anasayfa.png');
   const webRes = webDoc.save(webPsd, webPng);
@@ -51,9 +66,7 @@ function main() {
   console.log(`Tamamlandi. Ciktilar: ${outDir}`);
 }
 
-try {
-  main();
-} catch (err) {
+main().catch((err) => {
   console.error('\nHATA:', err && err.message ? err.message : err);
   process.exitCode = 1;
-}
+});

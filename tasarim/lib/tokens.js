@@ -1,105 +1,180 @@
 'use strict';
 
-// Akilli Klinik tasarim tokenlari (renk, tipografi, bosluk, yaricap, golge)
-// Kontrast degerleri WCAG AA (normal metin >= 4.5:1) hedeflenerek secilmistir.
+// Akilli Klinik v2 tasarim tokenlari (YON.md)
+// Dil: yonlendirme tabelasi + klinik belge.
+// Golge, gradyan, cam, neon, mor ve hap (pill) yok.
 
 const COLORS = {
-  // Zemin ve yuzeyler
-  bg: '#F7F4EE',          // Sicak kirik beyaz ana zemin
-  bgAlt: '#EFEAE0',       // Alternatif bolum zemini (acik kum)
-  surface: '#FFFFFF',     // Kart yuzeyi
-  surfaceTint: '#E6EEEC', // Yumusak petrol tonlu yer tutucu
-  surfaceSand: '#EAE3D6', // Sicak kum tonlu yer tutucu
-  border: '#DFD8CA',      // Ince ayirici cizgi
-  borderStrong: '#C8BFAF',
+  // Zemin ve kagit yuzeyleri
+  bg: '#F4F1EA',           // Ana kagit zemini
+  paper: '#FAF8F3',        // Belge / randevu fisi yuzeyi (1 px cizgiyle ayrilir)
+  paperAlt: '#ECE8DF',     // Hafif vurgu satiri / yer tutucu zemini
+  placeholder: '#E7E3D9',  // Fotograf ve 3D render yer tutucu
 
-  // Ana marka rengi (koyu petrol yesili)
-  primary: '#0F4C4A',     // Ana koyu petrol (beyaz uzerinde ~10:1)
-  primaryDark: '#0A3534', // Footer ve koyu vurgu
-  primaryMid: '#1E6B67',  // Ikincil petrol (beyaz uzerinde ~6:1)
-  primarySoft: '#E2EFEA', // Rozet ve ikon kutusu zemini
+  // Murekkep ve metin
+  ink: '#1C1F1E',          // Ana metin, birincil dugme, koyu alt bilgi
+  inkSecondary: '#5B5F5C', // Ikincil metin (~5.8:1 kontrast #F4F1EA uzerinde)
+  inkSubtle: '#8B8D89',    // Yalniz kucuk ayirici/tire glifleri (PSD metin katmani duz renk ister)
+  inkOnDark: '#F4F1EA',
+  inkOnDarkMuted: '#B8B5AE', // #F4F1EA'nin #1C1F1E uzerinde ~%72 karisimi (duz hex, Photopea uyumlu)
 
-  // Vurgu rengi (sicak mercan / terakota - yalniz birincil eylem ve kucuk detaylar)
-  accent: '#BC5034',      // Beyaz metinle ~4.85:1 kontrast (WCAG AA)
-  accentSoft: '#FBECE7',  // Yumusak mercan ikon/rozet zemini
-  accentText: '#9E3E25',  // Acik zeminde mercan metin (~6:1)
-  accentOnDark: '#F29B82',// Koyu petrol zeminde mercan metin (~4.75:1)
+  // Ince cizgiler (#1C1F1E %15-%25 ve guclu ayirici)
+  line: 'rgba(28, 31, 30, 0.16)',
+  lineStrong: 'rgba(28, 31, 30, 0.25)',
+  lineDark: 'rgba(28, 31, 30, 0.48)',
+  lineOnDark: 'rgba(244, 241, 234, 0.18)',
 
-  // Metin tonlari
-  ink: '#1A2423',         // Ana koyu antrasit metin
-  inkSecondary: '#475654',// Ikincil govde metni
-  inkMuted: '#5D6C6A',    // Yardimci aciklama ve etiket
-  inkOnDark: '#F7F4EE',   // Koyu zeminde ana metin
-  inkOnDarkMuted: '#C4D9D7',
+  // Tek uyari rengi: YALNIZ "acil durumda 112" notunda kullanilir
+  emergency: '#B3261E',
 
-  // Durum renkleri (sakin, klinik tonlar)
-  ok: '#1E6B52',
-  okSoft: '#E3F2EC',
-  warn: '#8F5810',
-  warnSoft: '#FBF0DF',
-  star: '#C57B27',
+  // Kat renkleri: YALNIZ kat/bolum anlaminda (rozet, serit, harita)
+  floorZ: '#8C8A84',       // Zemin - tas gri
+  floorK1: '#2F6B4F',      // 1. Kat - yesil
+  floorK2: '#2C5D8A',      // 2. Kat - mavi
+  floorK3: '#B8862A',      // 3. Kat - hardal
 
-  // Telefon maketi
-  phoneBody: '#151B1A',
-  phoneRim: '#2E3D3B',
-  white: '#FFFFFF',
+  // doc.js varsayilanlari icin uyumluluk adlari
+  primary: '#1C1F1E',
+  accent: '#1C1F1E',
+  border: 'rgba(28, 31, 30, 0.20)',
+  surfaceTint: '#E7E3D9',
+  white: '#FAF8F3',
 };
 
-// Windows Segoe UI ailesi ve PSD PostScript adlari
+// YON.md ile birebir bina verisi (web ve mobilde tek kaynak)
+// textColor: kucuk kare rozetlerde WCAG AA okunurlugu icin
+const FLOORS = {
+  Z: {
+    code: 'Z',
+    label: 'Zemin',
+    color: COLORS.floorZ,
+    textColor: COLORS.ink,
+    short: 'Danışma · Kayıt (Z01)\nLaboratuvar (Z04)',
+    legend: 'Danışma ve kayıt (Z01), Laboratuvar (Z04), Bekleme',
+  },
+  K1: {
+    code: 'K1',
+    label: '1. Kat',
+    color: COLORS.floorK1,
+    textColor: COLORS.paper,
+    short: 'Dahiliye (101–103)\nKadın Hast. · Göz (108)',
+    legend: 'Dahiliye (101–103), Kadın Hast. (106), Göz (108)',
+  },
+  K2: {
+    code: 'K2',
+    label: '2. Kat',
+    color: COLORS.floorK2,
+    textColor: COLORS.paper,
+    short: 'Kardiyoloji (204–205)\nÇocuk Sağlığı · Dermatoloji',
+    legend: 'Kardiyoloji (204–205), Çocuk (208–209), Dermatoloji (211)',
+  },
+  K3: {
+    code: 'K3',
+    label: '3. Kat',
+    color: COLORS.floorK3,
+    textColor: COLORS.ink,
+    short: 'Görüntüleme (301–303)\nFizik Tedavi (306)',
+    legend: 'Görüntüleme: röntgen, USG (301–303), Fizik Tedavi (306)',
+  },
+};
+
+const CLINIC = {
+  name: 'Akıllı Klinik',
+  phone: '0 (242) 555 01 48',
+  email: 'bilgi@akilliklinik.example',
+  address: 'Şirinyalı Mah. Lara Cad. No: 142, Muratpaşa / Antalya',
+  addressShort: 'Lara Cad. No: 142, Muratpaşa / Antalya',
+  todayLabel: '17 Aralık Çarşamba',
+  emergencyNote: "Acil durumda 112'yi arayın; kliniğimizde acil servis yoktur.",
+};
+
+// Windows fontlari ve PSD PostScript adlari (BRIEF.md)
+// Not: bahnschrift.ttf degisken fonttur; tek "Bahnschrift" alias'i altinda bir kez
+// kaydedilip cssWeight (400/600/700) verilir. @napi-rs/canvas/Skia bazi surumlerde
+// degisken font agirlik eksenini (wght) uygulamazsa, tasarimdaki hiyerarsi oncelikle
+// punto boyutu ve harf araligi (tracking) ile kurulmustur.
 const FONT_SPECS = {
   regular: {
     files: ['segoeui.ttf'],
+    alias: 'SegoeUI',
     psName: 'SegoeUI',
     required: true,
     cssWeight: 400,
   },
   semibold: {
     files: ['seguisb.ttf'],
+    alias: 'SegoeUI-Semibold',
     psName: 'SegoeUI-Semibold',
     required: true,
-    cssWeight: 400, // Benzersiz alias altinda kaydedildigi icin 400 kullanilir
+    cssWeight: 400,
   },
   bold: {
     files: ['segoeuib.ttf'],
+    alias: 'SegoeUI-Bold',
     psName: 'SegoeUI-Bold',
     required: true,
     cssWeight: 400,
   },
-  light: {
-    files: ['segoeuil.ttf', 'segoeuisl.ttf'],
-    psName: 'SegoeUI-Light',
+  display: {
+    files: ['bahnschrift.ttf'],
+    alias: 'Bahnschrift',
+    psName: 'Bahnschrift',
     required: false,
     fallback: 'regular',
     cssWeight: 400,
   },
+  displaySemibold: {
+    files: ['bahnschrift.ttf'],
+    alias: 'Bahnschrift',
+    psName: 'Bahnschrift-SemiBold',
+    required: false,
+    fallback: 'semibold',
+    cssWeight: 600,
+  },
+  displayBold: {
+    files: ['bahnschrift.ttf'],
+    alias: 'Bahnschrift',
+    psName: 'Bahnschrift-Bold',
+    required: false,
+    fallback: 'bold',
+    cssWeight: 700,
+  },
+  mono: {
+    files: ['consola.ttf'],
+    alias: 'Consolas',
+    psName: 'Consolas',
+    required: false,
+    fallback: 'regular',
+    cssWeight: 400,
+  },
+  monoBold: {
+    files: ['consolab.ttf'],
+    alias: 'Consolas-Bold',
+    psName: 'Consolas-Bold',
+    required: false,
+    fallback: 'bold',
+    cssWeight: 400,
+  },
 };
 
+// Kose yaricapi en fazla 4 px (fis/kagit/rozet 2 px)
 const RADIUS = {
-  xs: 6,
-  sm: 8,
-  md: 12,
-  lg: 20,
-  xl: 28,
-  pill: 999,
+  none: 0,
+  paper: 2,
+  btn: 4,
 };
 
+// 12 sutun, 1440 px, kenar 80 px (YON.md)
 const SPACE = {
-  unit: 8,
   webWidth: 1440,
-  webContainer: 1200,
-  webMargin: 120,
+  webMargin: 80,
+  webContainer: 1280,
+  webCols: 12,
   webGutter: 24,
   mobileWidth: 390,
   mobileHeight: 844,
   mobileMargin: 20,
   mobileContent: 350,
-};
-
-const SHADOWS = {
-  card: { color: 'rgba(15, 42, 40, 0.06)', blur: 20, offsetX: 0, offsetY: 8 },
-  float: { color: 'rgba(15, 42, 40, 0.12)', blur: 28, offsetX: 0, offsetY: 12 },
-  phone: { color: 'rgba(6, 24, 23, 0.34)', blur: 36, offsetX: 0, offsetY: 18 },
-  subtle: { color: 'rgba(15, 42, 40, 0.05)', blur: 10, offsetX: 0, offsetY: 3 },
 };
 
 function hexToRgb(hex) {
@@ -139,10 +214,11 @@ function rgba(hex, alpha) {
 
 module.exports = {
   COLORS,
+  FLOORS,
+  CLINIC,
   FONT_SPECS,
   RADIUS,
   SPACE,
-  SHADOWS,
   hexToRgb,
   rgba,
 };

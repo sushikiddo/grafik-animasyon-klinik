@@ -23,8 +23,8 @@ function assertAsciiName(name) {
   }
 }
 
-function applyFont(ctx, { size, weight = 'regular', tracking = 0 }) {
-  const font = getFont(weight);
+function applyFont(ctx, { size, weight = 'regular', family = 'sans', tracking = 0 }) {
+  const font = getFont(weight, family);
   ctx.font = `${font.cssWeight} ${size}px "${font.alias}"`;
   if ('letterSpacing' in ctx) {
     ctx.letterSpacing = tracking ? `${((tracking * size) / 1000).toFixed(2)}px` : '0px';
@@ -97,10 +97,11 @@ function measureTextBlock({
   size = 16,
   lineHeight = Math.round(size * 1.45),
   weight = 'regular',
+  family = 'sans',
   maxLines = null,
   tracking = 0,
 }) {
-  const font = applyFont(scratchCtx, { size, weight, tracking });
+  const font = applyFont(scratchCtx, { size, weight, family, tracking });
   const lines = wrapText(scratchCtx, text, w, maxLines);
   const sample = scratchCtx.measureText('AgŞĞİÇÖÜgpy');
   const capSample = scratchCtx.measureText('HKM');
@@ -276,7 +277,47 @@ class GroupBuilder {
     }, { opacity });
   }
 
-  icon(name, { icon, x, y, size = 20, color = COLORS.primary, strokeWidth = 1.85, filled, opacity = 1 }) {
+  polyline(name, {
+    points,
+    stroke = COLORS.ink,
+    strokeWidth = 1,
+    dash = null,
+    cap = 'square',
+    join = 'miter',
+    opacity = 1,
+  }) {
+    if (!Array.isArray(points) || points.length < 2) {
+      throw new Error(`polyline "${name}" en az 2 nokta gerektirir.`);
+    }
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [px, py] of points) {
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px > maxX) maxX = px;
+      if (py > maxY) maxY = py;
+    }
+    const w = Math.max(1, maxX - minX);
+    const h = Math.max(1, maxY - minY);
+    const pad = Math.ceil(strokeWidth) + 2;
+    return this.custom(name, { x: minX, y: minY, w, h, pad }, (ctx) => {
+      ctx.beginPath();
+      ctx.moveTo(points[0][0], points[0][1]);
+      for (let i = 1; i < points.length; i++) {
+        ctx.lineTo(points[i][0], points[i][1]);
+      }
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = strokeWidth;
+      ctx.lineCap = cap;
+      ctx.lineJoin = join;
+      if (dash) ctx.setLineDash(dash);
+      ctx.stroke();
+    }, { opacity });
+  }
+
+  icon(name, { icon, x, y, size = 20, color = COLORS.ink, strokeWidth = 1.5, filled, opacity = 1 }) {
     return this.custom(name, { x, y, w: size, h: size, pad: 4 }, (ctx) => {
       drawIcon(ctx, icon, x, y, size, color, strokeWidth, filled !== undefined ? { filled } : {});
     }, { opacity });
@@ -316,6 +357,7 @@ class GroupBuilder {
     size = 16,
     lineHeight = Math.round(size * 1.45),
     weight = 'regular',
+    family = 'sans',
     color = COLORS.ink,
     align = 'left',
     valign = 'top',
@@ -324,7 +366,7 @@ class GroupBuilder {
     opacity = 1,
   }) {
     assertAsciiName(name);
-    const m = measureTextBlock({ text, w, size, lineHeight, weight, maxLines, tracking });
+    const m = measureTextBlock({ text, w, size, lineHeight, weight, family, maxLines, tracking });
 
     let anchorX = x;
     let minX = x;
@@ -368,7 +410,7 @@ class GroupBuilder {
 
     const canvas = createCanvas(cw, ch);
     const ctx = canvas.getContext('2d');
-    applyFont(ctx, { size, weight, tracking });
+    applyFont(ctx, { size, weight, family, tracking });
     ctx.fillStyle = color;
     ctx.textAlign = align;
     ctx.textBaseline = 'alphabetic';
@@ -425,13 +467,14 @@ class GroupBuilder {
     w,
     h,
     label,
-    fill = COLORS.accent,
+    fill = COLORS.ink,
     stroke = null,
-    strokeWidth = 1,
-    textColor = COLORS.white,
+    strokeWidth = 1.5,
+    textColor = COLORS.paper,
     fontSize = 14,
     weight = 'semibold',
-    r = 12,
+    family = 'sans',
+    r = 4,
     icon = null,
     iconSize = 16,
     iconPosition = 'left',
@@ -442,7 +485,7 @@ class GroupBuilder {
     const groupName = name.startsWith('buton_') ? name : `buton_${name}`;
     return this.group(groupName, (g) => {
       g.rect('arkaplan', { x, y, w, h, r, fill, stroke, strokeWidth, shadow });
-      const textM = g.measureText({ text: label, size: fontSize, lineHeight: fontSize + 4, weight });
+      const textM = g.measureText({ text: label, size: fontSize, lineHeight: fontSize + 4, weight, family });
       if (icon) {
         const totalW = iconSize + iconGap + textM.width;
         const startX = x + (w - totalW) / 2;
@@ -455,6 +498,7 @@ class GroupBuilder {
             size: fontSize,
             lineHeight: fontSize + 4,
             weight,
+            family,
             color: textColor,
             align: 'left',
             valign: 'middle',
@@ -465,7 +509,7 @@ class GroupBuilder {
             y: y + (h - iconSize) / 2,
             size: iconSize,
             color: textColor,
-            strokeWidth: 1.9,
+            strokeWidth: 1.5,
           });
         } else {
           g.icon('ikon', {
@@ -474,7 +518,7 @@ class GroupBuilder {
             y: y + (h - iconSize) / 2,
             size: iconSize,
             color: textColor,
-            strokeWidth: 1.9,
+            strokeWidth: 1.5,
           });
           g.text('etiket', {
             text: label,
@@ -484,6 +528,7 @@ class GroupBuilder {
             size: fontSize,
             lineHeight: fontSize + 4,
             weight,
+            family,
             color: textColor,
             align: 'left',
             valign: 'middle',
@@ -499,6 +544,7 @@ class GroupBuilder {
           size: fontSize,
           lineHeight: fontSize + 4,
           weight,
+          family,
           color: textColor,
           align: 'center',
           valign: 'middle',
@@ -513,11 +559,11 @@ class GroupBuilder {
     y,
     w,
     h,
-    r = 20,
-    fill = COLORS.surfaceTint,
-    border = '#CFDAD6',
+    r = 2,
+    fill = COLORS.placeholder,
+    border = COLORS.lineStrong,
     icon = 'image',
-    iconSize = 26,
+    iconSize = 24,
     label = 'Fotoğraf',
     sublabel = null,
     compact = false,
@@ -526,21 +572,20 @@ class GroupBuilder {
     const shortSlug = baseName.replace(/^foto_yer_tutucu_/, '');
     assertAsciiName(baseName);
 
-    // Ana yumusak tonlu yer tutucu katmani
     this.custom(baseName, { x, y, w, h, pad: 2 }, (ctx) => {
       traceRoundRect(ctx, x, y, w, h, r);
       ctx.fillStyle = fill;
       ctx.fill();
 
-      // Cok ince ic cerceve cizgisi (mimari duzen hissi)
-      if (!compact && w >= 120 && h >= 80) {
-        const inset = 12;
+      // Ince ic cerceve cizgisi
+      if (!compact && w >= 140 && h >= 100) {
+        const inset = 10;
         const innerR = Array.isArray(r)
-          ? r.map((v) => Math.max(4, v - inset))
-          : Math.max(4, r - inset);
+          ? r.map((v) => Math.max(0, v - inset))
+          : Math.max(0, r - inset);
         ctx.save();
         traceRoundRect(ctx, x + inset, y + inset, w - inset * 2, h - inset * 2, innerR);
-        ctx.strokeStyle = 'rgba(15, 76, 74, 0.08)';
+        ctx.strokeStyle = 'rgba(28, 31, 30, 0.10)';
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.restore();
@@ -564,8 +609,8 @@ class GroupBuilder {
         x: x + (w - iconSize) / 2,
         y: y + (h - iconSize) / 2,
         size: iconSize,
-        color: '#C4D9D7',
-        strokeWidth: 1.7,
+        color: COLORS.inkSecondary,
+        strokeWidth: 1.5,
       });
       return;
     }
@@ -578,7 +623,7 @@ class GroupBuilder {
       x: x + (w - iconSize) / 2,
       y: startY,
       size: iconSize,
-      color: '#6C807D',
+      color: COLORS.inkSecondary,
       strokeWidth: 1.5,
     });
 
@@ -590,7 +635,7 @@ class GroupBuilder {
       size: 13,
       lineHeight: 18,
       weight: 'semibold',
-      color: '#5C6F6C',
+      color: COLORS.inkSecondary,
       align: 'center',
     });
 
@@ -603,7 +648,7 @@ class GroupBuilder {
         size: 11.5,
         lineHeight: 16,
         weight: 'regular',
-        color: '#6F817E',
+        color: COLORS.inkSecondary,
         align: 'center',
       });
     }

@@ -26,13 +26,14 @@ function loadFonts() {
   if (!fs.existsSync(fontDir)) {
     throw new Error(
       `Font klasoru bulunamadi: "${fontDir}".\n` +
-      `Bu betik Windows'taki Segoe UI fontlarini (C:\\Windows\\Fonts) kullanir.\n` +
+      `Bu betik Windows fontlarini (C:\\Windows\\Fonts: Bahnschrift, Segoe UI, Consolas) kullanir.\n` +
       `Farkli bir konumda ise FONT_DIR ortam degiskenini ayarlayip tekrar calistirin.`
     );
   }
 
   const missingRequired = [];
   const registerErrors = [];
+  const registeredAliases = new Map();
   const registry = {};
 
   for (const [key, spec] of Object.entries(FONT_SPECS)) {
@@ -47,8 +48,20 @@ function loadFonts() {
     }
 
     const fullPath = path.join(fontDir, foundFile);
-    const fontKey = GlobalFonts.registerFromPath(fullPath, spec.psName);
-    if (!fontKey) {
+    const alias = spec.alias || spec.psName;
+    const regKey = `${fullPath.toLowerCase()}::${alias}`;
+
+    // Degisken fontu (bahnschrift.ttf) ayni alias altinda birden fazla kaydetme
+    let ok = true;
+    if (!registeredAliases.has(regKey)) {
+      const fontKey = GlobalFonts.registerFromPath(fullPath, alias);
+      ok = Boolean(fontKey);
+      registeredAliases.set(regKey, ok);
+    } else {
+      ok = registeredAliases.get(regKey);
+    }
+
+    if (!ok) {
       if (spec.required) {
         registerErrors.push(`  - ${spec.psName} (${fullPath}) yuklenemedi.`);
       } else {
@@ -59,14 +72,14 @@ function loadFonts() {
 
     registry[key] = {
       psName: spec.psName,
-      alias: spec.psName,
+      alias,
       cssWeight: spec.cssWeight,
       path: fullPath,
     };
   }
 
   if (missingRequired.length > 0 || registerErrors.length > 0) {
-    const lines = ['Gerekli Segoe UI font dosyalari eksik veya yuklenemedi.'];
+    const lines = ['Gerekli font dosyalari eksik veya yuklenemedi.'];
     if (missingRequired.length > 0) {
       lines.push('Bulunamayan dosyalar:', ...missingRequired);
     }
@@ -75,12 +88,12 @@ function loadFonts() {
     }
     lines.push(
       `Kontrol edilen klasor: ${fontDir}`,
-      'Cozum: Betigi Windows uzerinde calistirin veya Segoe UI TTF dosyalarinin bulundugu klasoru FONT_DIR olarak verin.'
+      'Cozum: Betigi Windows uzerinde calistirin veya TTF dosyalarinin bulundugu klasoru FONT_DIR olarak verin.'
     );
     throw new Error(lines.join('\n'));
   }
 
-  // Istege bagli fontlar (ornegin light) yoksa yedek agirliga yonlendir
+  // Eksik istege bagli fontlari yedek agirliga yonlendir
   for (const [key, spec] of Object.entries(FONT_SPECS)) {
     if (!registry[key] && spec.fallback && registry[spec.fallback]) {
       console.warn(
@@ -94,8 +107,17 @@ function loadFonts() {
   return loadedFonts;
 }
 
-function getFont(weight = 'regular') {
+function getFont(weight = 'regular', family = 'sans') {
   const fonts = loadFonts();
+  if (family === 'display') {
+    if (weight === 'bold') return fonts.displayBold || fonts.display || fonts.bold;
+    if (weight === 'semibold') return fonts.displaySemibold || fonts.display || fonts.semibold;
+    return fonts.display || fonts.regular;
+  }
+  if (family === 'mono') {
+    if (weight === 'bold' || weight === 'semibold') return fonts.monoBold || fonts.mono || fonts.bold;
+    return fonts.mono || fonts.regular;
+  }
   return fonts[weight] || fonts.regular;
 }
 

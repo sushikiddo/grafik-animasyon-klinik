@@ -1,0 +1,4 @@
+node_modules/
+cikti/*.psd
+.DS_Store
+Thumbs.db

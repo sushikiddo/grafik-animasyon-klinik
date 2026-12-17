@@ -1,0 +1,734 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { createCanvas, ImageData } = require('@napi-rs/canvas');
+const { initializeCanvas, writePsdBuffer } = require('ag-psd');
+const { COLORS, hexToRgb } = require('./tokens');
+const { getFont } = require('./fonts');
+const { traceRoundRect, drawIcon, drawLogoMark } = require('./icons');
+
+// ag-psd'ye @napi-rs/canvas ureticilerini tanit
+initializeCanvas(createCanvas, (width, height) => new ImageData(width, height));
+
+const scratchCanvas = createCanvas(16, 16);
+const scratchCtx = scratchCanvas.getContext('2d');
+
+function assertAsciiName(name) {
+  if (typeof name !== 'string' || name.length === 0) {
+    throw new Error('Katman veya grup adi bos olamaz.');
+  }
+  if (!/^[\x20-\x7E]+$/.test(name)) {
+    throw new Error(`Katman/grup adi yalniz ASCII karakter icermelidir: "${name}"`);
+  }
+}
+
+function applyFont(ctx, { size, weight = 'regular', tracking = 0 }) {
+  const font = getFont(weight);
+  ctx.font = `${font.cssWeight} ${size}px "${font.alias}"`;
+  if ('letterSpacing' in ctx) {
+    ctx.letterSpacing = tracking ? `${((tracking * size) / 1000).toFixed(2)}px` : '0px';
+  }
+  return font;
+}
+
+function wrapText(ctx, text, maxWidth, maxLines) {
+  const str = String(text ?? '');
+  const paragraphs = str.split('\n');
+  const lines = [];
+
+  for (const para of paragraphs) {
+    if (para === '') {
+      lines.push('');
+      continue;
+    }
+    if (!maxWidth || maxWidth <= 0) {
+      lines.push(para);
+      continue;
+    }
+    const words = para.split(/\s+/).filter(Boolean);
+    let current = '';
+
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) {
+          lines.push(current);
+        }
+        // Tek kelime bile maxWidth'i asiyorsa karakter bazli bol
+        if (ctx.measureText(word).width > maxWidth) {
+          let chunk = '';
+          for (const ch of word) {
+            if (ctx.measureText(chunk + ch).width <= maxWidth || !chunk) {
+              chunk += ch;
+            } else {
+              lines.push(chunk);
+              chunk = ch;
+            }
+          }
+          current = chunk;
+        } else {
+          current = word;
+        }
+      }
+    }
+    if (current) {
+      lines.push(current);
+    }
+  }
+
+  if (maxLines && lines.length > maxLines) {
+    const trimmed = lines.slice(0, maxLines);
+    let last = trimmed[maxLines - 1];
+    while (last.length > 1 && maxWidth && ctx.measureText(`${last}…`).width > maxWidth) {
+      last = last.slice(0, -1).trimEnd();
+    }
+    trimmed[maxLines - 1] = `${last}…`;
+    return trimmed;
+  }
+  return lines.length > 0 ? lines : [''];
+}
+
+function measureTextBlock({
+  text,
+  w = null,
+  size = 16,
+  lineHeight = Math.round(size * 1.45),
+  weight = 'regular',
+  maxLines = null,
+  tracking = 0,
+}) {
+  const font = applyFont(scratchCtx, { size, weight, tracking });
+  const lines = wrapText(scratchCtx, text, w, maxLines);
+  const sample = scratchCtx.measureText('AgŞĞİÇÖÜgpy');
+  const capSample = scratchCtx.measureText('HKM');
+  const ascent = sample.fontBoundingBoxAscent || sample.actualBoundingBoxAscent || size * 0.8;
+  const descent = sample.fontBoundingBoxDescent || sample.actualBoundingBoxDescent || size * 0.25;
+  const capHeight = capSample.actualBoundingBoxAscent || size * 0.7;
+  let maxLineW = 0;
+  for (const line of lines) {
+    maxLineW = Math.max(maxLineW, scratchCtx.measureText(line).width);
+  }
+  return {
+    font,
+    lines,
+    ascent,
+    descent,
+    capHeight,
+    lineHeight,
+    width: maxLineW,
+    height: lines.length * lineHeight,
+  };
+}
+
+class GroupBuilder {
+  constructor(name, { opened = true, layerColor = 'none', opacity = 1 } = {}) {
+    assertAsciiName(name);
+    this.node = {
+      name,
+      opened,
+      layerColor,
+      opacity,
+      blendMode: 'pass through',
+      children: [],
+    };
+  }
+
+  // Alt grup (katmanlar iceride asagidan yukariya ressam sirasiyla eklenir)
+  group(name, fn, opts = {}) {
+    const child = new GroupBuilder(name, opts);
+    fn(child);
+    this.node.children.push(child.node);
+    return child.node;
+  }
+
+  // Sinirli boyutta canvas uretip belge koordinatlarinda cizim yapar
+  custom(name, { x, y, w, h, pad = 2 }, drawFn, { opacity = 1 } = {}) {
+    assertAsciiName(name);
+    const padL = typeof pad === 'number' ? pad : pad.left || 0;
+    const padT = typeof pad === 'number' ? pad : pad.top || 0;
+    const padR = typeof pad === 'number' ? pad : pad.right || 0;
+    const padB = typeof pad === 'number' ? pad : pad.bottom || 0;
+
+    const left = Math.floor(x - padL);
+    const top = Math.floor(y - padT);
+    const right = Math.ceil(x + w + padR);
+    const bottom = Math.ceil(y + h + padB);
+    const cw = Math.max(1, right - left);
+    const ch = Math.max(1, bottom - top);
+
+    const canvas = createCanvas(cw, ch);
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.translate(-left, -top);
+    drawFn(ctx);
+    ctx.restore();
+
+    const layer = {
+      name,
+      left,
+      top,
+      canvas,
+      ...(opacity < 1 ? { opacity } : {}),
+    };
+    this.node.children.push(layer);
+    return layer;
+  }
+
+  rect(name, {
+    x,
+    y,
+    w,
+    h,
+    r = 0,
+    fill = null,
+    stroke = null,
+    strokeWidth = 1,
+    dash = null,
+    shadow = null,
+    opacity = 1,
+  }) {
+    const sPad = stroke ? Math.ceil(strokeWidth) + 1 : 0;
+    const blur = shadow ? Math.ceil(shadow.blur || 0) : 0;
+    const ox = shadow ? shadow.offsetX || 0 : 0;
+    const oy = shadow ? shadow.offsetY || 0 : 0;
+    const pad = {
+      left: Math.max(sPad, blur + Math.max(0, -ox)) + 1,
+      top: Math.max(sPad, blur + Math.max(0, -oy)) + 1,
+      right: Math.max(sPad, blur + Math.max(0, ox)) + 1,
+      bottom: Math.max(sPad, blur + Math.max(0, oy)) + 1,
+    };
+
+    return this.custom(name, { x, y, w, h, pad }, (ctx) => {
+      if (shadow && fill) {
+        ctx.save();
+        ctx.shadowColor = shadow.color;
+        ctx.shadowBlur = shadow.blur || 0;
+        ctx.shadowOffsetX = shadow.offsetX || 0;
+        ctx.shadowOffsetY = shadow.offsetY || 0;
+        traceRoundRect(ctx, x, y, w, h, r);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.restore();
+      } else if (fill) {
+        traceRoundRect(ctx, x, y, w, h, r);
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+
+      if (stroke) {
+        ctx.save();
+        const inset = strokeWidth / 2;
+        const innerR = Array.isArray(r)
+          ? r.map((v) => Math.max(0, v - inset))
+          : Math.max(0, r - inset);
+        traceRoundRect(ctx, x + inset, y + inset, Math.max(0, w - strokeWidth), Math.max(0, h - strokeWidth), innerR);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = strokeWidth;
+        if (dash) ctx.setLineDash(dash);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }, { opacity });
+  }
+
+  circle(name, {
+    cx,
+    cy,
+    r,
+    fill = null,
+    stroke = null,
+    strokeWidth = 1,
+    shadow = null,
+    opacity = 1,
+  }) {
+    return this.rect(name, {
+      x: cx - r,
+      y: cy - r,
+      w: r * 2,
+      h: r * 2,
+      r,
+      fill,
+      stroke,
+      strokeWidth,
+      shadow,
+      opacity,
+    });
+  }
+
+  line(name, { x1, y1, x2, y2, stroke = COLORS.border, strokeWidth = 1, dash = null, cap = 'butt', opacity = 1 }) {
+    const minX = Math.min(x1, x2);
+    const minY = Math.min(y1, y2);
+    const w = Math.max(1, Math.abs(x2 - x1));
+    const h = Math.max(1, Math.abs(y2 - y1));
+    const pad = Math.ceil(strokeWidth) + 2;
+    return this.custom(name, { x: minX, y: minY, w, h, pad }, (ctx) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = strokeWidth;
+      ctx.lineCap = cap;
+      if (dash) ctx.setLineDash(dash);
+      ctx.stroke();
+    }, { opacity });
+  }
+
+  icon(name, { icon, x, y, size = 20, color = COLORS.primary, strokeWidth = 1.85, filled, opacity = 1 }) {
+    return this.custom(name, { x, y, w: size, h: size, pad: 4 }, (ctx) => {
+      drawIcon(ctx, icon, x, y, size, color, strokeWidth, filled !== undefined ? { filled } : {});
+    }, { opacity });
+  }
+
+  logoMark(name, { x, y, size = 36, inverted = false }) {
+    return this.custom(name, { x, y, w: size, h: size, pad: 2 }, (ctx) => {
+      drawLogoMark(ctx, x, y, size, { inverted });
+    });
+  }
+
+  imageCanvas(name, { x, y, w, h, source, r = 0, opacity = 1 }) {
+    return this.custom(name, { x, y, w, h, pad: 1 }, (ctx) => {
+      ctx.save();
+      if (r) {
+        traceRoundRect(ctx, x, y, w, h, r);
+        ctx.clip();
+      }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(source, x, y, w, h);
+      ctx.restore();
+    }, { opacity });
+  }
+
+  measureText(opts) {
+    return measureTextBlock(opts);
+  }
+
+  // Gercek PSD metin katmani + ayni gorunumlu raster piksel verisi
+  text(name, {
+    text,
+    x,
+    y,
+    w = null,
+    h = null,
+    size = 16,
+    lineHeight = Math.round(size * 1.45),
+    weight = 'regular',
+    color = COLORS.ink,
+    align = 'left',
+    valign = 'top',
+    maxLines = null,
+    tracking = 0,
+    opacity = 1,
+  }) {
+    assertAsciiName(name);
+    const m = measureTextBlock({ text, w, size, lineHeight, weight, maxLines, tracking });
+
+    let anchorX = x;
+    let minX = x;
+    let maxX = x + m.width;
+    if (align === 'center') {
+      anchorX = w != null ? x + w / 2 : x;
+      minX = anchorX - m.width / 2;
+      maxX = anchorX + m.width / 2;
+    } else if (align === 'right') {
+      anchorX = w != null ? x + w : x;
+      minX = anchorX - m.width;
+      maxX = anchorX;
+    }
+
+    let firstBaselineY;
+    if (valign === 'middle' && h != null) {
+      if (m.lines.length === 1) {
+        // Segoe UI'nin ust boslugu fazla oldugu icin buyuk harf yuksekligine gore ortala
+        firstBaselineY = y + (h + m.capHeight) / 2;
+      } else {
+        const totalBlockH = (m.lines.length - 1) * lineHeight + m.capHeight;
+        firstBaselineY = y + (h - totalBlockH) / 2 + m.capHeight;
+      }
+    } else {
+      const halfLeading = (lineHeight - (m.ascent + m.descent)) / 2;
+      firstBaselineY = y + halfLeading + m.ascent;
+    }
+    const lastBaselineY = firstBaselineY + (m.lines.length - 1) * lineHeight;
+
+    // Turkce aksanli harflerin (G, S, I, C, O, U) kesilmemesi icin genis pay
+    const padX = Math.ceil(size * 0.45) + 6;
+    const padTop = Math.ceil(size * 0.5) + 6;
+    const padBottom = Math.ceil(size * 0.45) + 6;
+
+    const left = Math.floor(minX - padX);
+    const top = Math.floor(firstBaselineY - m.ascent - padTop);
+    const right = Math.ceil(maxX + padX);
+    const bottom = Math.ceil(lastBaselineY + m.descent + padBottom);
+    const cw = Math.max(1, right - left);
+    const ch = Math.max(1, bottom - top);
+
+    const canvas = createCanvas(cw, ch);
+    const ctx = canvas.getContext('2d');
+    applyFont(ctx, { size, weight, tracking });
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'alphabetic';
+
+    m.lines.forEach((line, idx) => {
+      const by = firstBaselineY + idx * lineHeight;
+      ctx.fillText(line, anchorX - left, by - top);
+    });
+
+    const style = {
+      font: { name: m.font.psName },
+      fontSize: size,
+      autoLeading: false,
+      leading: lineHeight,
+      fillColor: hexToRgb(color),
+      fillFlag: true,
+    };
+    if (tracking) {
+      style.tracking = tracking;
+    }
+
+    const layer = {
+      name,
+      left,
+      top,
+      canvas,
+      text: {
+        text: m.lines.join('\n'),
+        transform: [1, 0, 0, 1, anchorX, firstBaselineY],
+        antiAlias: 'smooth',
+        orientation: 'horizontal',
+        style,
+        paragraphStyle: {
+          justification: align,
+        },
+      },
+      ...(opacity < 1 ? { opacity } : {}),
+    };
+    this.node.children.push(layer);
+
+    return {
+      layer,
+      lines: m.lines,
+      width: m.width,
+      height: m.height,
+      bottom: y + m.height,
+    };
+  }
+
+  // Buton alt grubu (arka plan + istege bagli ikon + metin ayri katmanlar)
+  button(name, {
+    x,
+    y,
+    w,
+    h,
+    label,
+    fill = COLORS.accent,
+    stroke = null,
+    strokeWidth = 1,
+    textColor = COLORS.white,
+    fontSize = 14,
+    weight = 'semibold',
+    r = 12,
+    icon = null,
+    iconSize = 16,
+    iconPosition = 'left',
+    iconGap = 8,
+    shadow = null,
+    opened = false,
+  }) {
+    const groupName = name.startsWith('buton_') ? name : `buton_${name}`;
+    return this.group(groupName, (g) => {
+      g.rect('arkaplan', { x, y, w, h, r, fill, stroke, strokeWidth, shadow });
+      const textM = g.measureText({ text: label, size: fontSize, lineHeight: fontSize + 4, weight });
+      if (icon) {
+        const totalW = iconSize + iconGap + textM.width;
+        const startX = x + (w - totalW) / 2;
+        if (iconPosition === 'right') {
+          g.text('etiket', {
+            text: label,
+            x: startX,
+            y,
+            h,
+            size: fontSize,
+            lineHeight: fontSize + 4,
+            weight,
+            color: textColor,
+            align: 'left',
+            valign: 'middle',
+          });
+          g.icon('ikon', {
+            icon,
+            x: startX + textM.width + iconGap,
+            y: y + (h - iconSize) / 2,
+            size: iconSize,
+            color: textColor,
+            strokeWidth: 1.9,
+          });
+        } else {
+          g.icon('ikon', {
+            icon,
+            x: startX,
+            y: y + (h - iconSize) / 2,
+            size: iconSize,
+            color: textColor,
+            strokeWidth: 1.9,
+          });
+          g.text('etiket', {
+            text: label,
+            x: startX + iconSize + iconGap,
+            y,
+            h,
+            size: fontSize,
+            lineHeight: fontSize + 4,
+            weight,
+            color: textColor,
+            align: 'left',
+            valign: 'middle',
+          });
+        }
+      } else {
+        g.text('etiket', {
+          text: label,
+          x,
+          y,
+          w,
+          h,
+          size: fontSize,
+          lineHeight: fontSize + 4,
+          weight,
+          color: textColor,
+          align: 'center',
+          valign: 'middle',
+        });
+      }
+    }, { opened });
+  }
+
+  // Fotograf yer tutucusu (foto_yer_tutucu_<slug> + sade ikon + "Fotograf" etiketi)
+  photoPlaceholder(slug, {
+    x,
+    y,
+    w,
+    h,
+    r = 20,
+    fill = COLORS.surfaceTint,
+    border = '#CFDAD6',
+    icon = 'image',
+    iconSize = 26,
+    label = 'Fotoğraf',
+    sublabel = null,
+    compact = false,
+  }) {
+    const baseName = slug.startsWith('foto_yer_tutucu_') ? slug : `foto_yer_tutucu_${slug}`;
+    const shortSlug = baseName.replace(/^foto_yer_tutucu_/, '');
+    assertAsciiName(baseName);
+
+    // Ana yumusak tonlu yer tutucu katmani
+    this.custom(baseName, { x, y, w, h, pad: 2 }, (ctx) => {
+      traceRoundRect(ctx, x, y, w, h, r);
+      ctx.fillStyle = fill;
+      ctx.fill();
+
+      // Cok ince ic cerceve cizgisi (mimari duzen hissi)
+      if (!compact && w >= 120 && h >= 80) {
+        const inset = 12;
+        const innerR = Array.isArray(r)
+          ? r.map((v) => Math.max(4, v - inset))
+          : Math.max(4, r - inset);
+        ctx.save();
+        traceRoundRect(ctx, x + inset, y + inset, w - inset * 2, h - inset * 2, innerR);
+        ctx.strokeStyle = 'rgba(15, 76, 74, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (border) {
+        const inset = 0.5;
+        const innerR = Array.isArray(r)
+          ? r.map((v) => Math.max(0, v - inset))
+          : Math.max(0, r - inset);
+        traceRoundRect(ctx, x + inset, y + inset, w - 1, h - 1, innerR);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    });
+
+    if (compact) {
+      this.icon(`ikon_foto_${shortSlug}`, {
+        icon,
+        x: x + (w - iconSize) / 2,
+        y: y + (h - iconSize) / 2,
+        size: iconSize,
+        color: '#C4D9D7',
+        strokeWidth: 1.7,
+      });
+      return;
+    }
+
+    const totalH = iconSize + 10 + 18 + (sublabel ? 18 : 0);
+    const startY = y + (h - totalH) / 2;
+
+    this.icon(`ikon_foto_${shortSlug}`, {
+      icon,
+      x: x + (w - iconSize) / 2,
+      y: startY,
+      size: iconSize,
+      color: '#6C807D',
+      strokeWidth: 1.5,
+    });
+
+    this.text(`etiket_foto_${shortSlug}`, {
+      text: label,
+      x,
+      y: startY + iconSize + 8,
+      w,
+      size: 13,
+      lineHeight: 18,
+      weight: 'semibold',
+      color: '#5C6F6C',
+      align: 'center',
+    });
+
+    if (sublabel) {
+      this.text(`aciklama_foto_${shortSlug}`, {
+        text: sublabel,
+        x,
+        y: startY + iconSize + 26,
+        w,
+        size: 11.5,
+        lineHeight: 16,
+        weight: 'regular',
+        color: '#6F817E',
+        align: 'center',
+      });
+    }
+  }
+}
+
+function drawTree(ctx, children) {
+  if (!children) return;
+  // ag-psd psdWriter.js: children[0] en alt, children[n-1] en ust (ressam sirasi)
+  for (const child of children) {
+    if (child.hidden) continue;
+    if (child.children) {
+      drawTree(ctx, child.children);
+    } else if (child.canvas) {
+      ctx.save();
+      ctx.globalAlpha = child.opacity !== undefined ? child.opacity : 1;
+      ctx.drawImage(child.canvas, child.left || 0, child.top || 0);
+      ctx.restore();
+    }
+  }
+}
+
+function countTree(children, stats = { layers: 0, groups: 0, textLayers: 0 }) {
+  if (!children) return stats;
+  for (const child of children) {
+    if (child.children) {
+      stats.groups += 1;
+      countTree(child.children, stats);
+    } else {
+      stats.layers += 1;
+      if (child.text) stats.textLayers += 1;
+    }
+  }
+  return stats;
+}
+
+class DocBuilder {
+  constructor(width, height, { background = COLORS.bg } = {}) {
+    this.width = Math.round(width);
+    this.height = Math.round(height);
+    this.background = background;
+    this.sections = [];
+  }
+
+  // Bolumler sayfa sirasiyla (yukaridan asagiya) eklenir.
+  // PSD panelinde de yukaridan asagiya gorunmesi icin kayitta ters cevrilir;
+  // bu yuzden bolumlerin birbiri ustune binmemesi (ya da usttekinin one cikmasi) gerekir.
+  section(name, fn, opts = {}) {
+    const grp = new GroupBuilder(name, opts);
+    fn(grp);
+    this.sections.push(grp.node);
+    return grp.node;
+  }
+
+  build() {
+    const bgCanvas = createCanvas(this.width, this.height);
+    const bgCtx = bgCanvas.getContext('2d');
+    bgCtx.fillStyle = this.background;
+    bgCtx.fillRect(0, 0, this.width, this.height);
+
+    const bgLayer = {
+      name: '00_zemin',
+      left: 0,
+      top: 0,
+      canvas: bgCanvas,
+    };
+
+    // En altta 00_zemin, ustunde sayfanin en alt bolumunden en ust bolumune dogru
+    // (Photoshop/Photopea katman panelinde 01_header en ustte gorunur)
+    const children = [bgLayer, ...this.sections.slice().reverse()];
+
+    const composite = createCanvas(this.width, this.height);
+    const compCtx = composite.getContext('2d');
+    drawTree(compCtx, children);
+
+    const psd = {
+      width: this.width,
+      height: this.height,
+      channels: 3,
+      bitsPerChannel: 8,
+      colorMode: 3, // RGB
+      imageResources: {
+        resolutionInfo: {
+          horizontalResolution: 72,
+          horizontalResolutionUnit: 'PPI',
+          widthUnit: 'Inches',
+          verticalResolution: 72,
+          verticalResolutionUnit: 'PPI',
+          heightUnit: 'Inches',
+        },
+        pixelAspectRatio: { aspect: 1 },
+      },
+      canvas: composite,
+      children,
+    };
+
+    const stats = countTree(children);
+    return { psd, composite, stats };
+  }
+
+  save(psdPath, pngPath) {
+    fs.mkdirSync(path.dirname(psdPath), { recursive: true });
+    fs.mkdirSync(path.dirname(pngPath), { recursive: true });
+
+    const { psd, composite, stats } = this.build();
+    const pngBuffer = composite.toBuffer('image/png');
+    fs.writeFileSync(pngPath, pngBuffer);
+
+    const psdBuffer = writePsdBuffer(psd, { noBackground: true });
+    fs.writeFileSync(psdPath, psdBuffer);
+
+    return {
+      width: this.width,
+      height: this.height,
+      psdBytes: psdBuffer.length,
+      pngBytes: pngBuffer.length,
+      stats,
+      composite,
+    };
+  }
+}
+
+module.exports = {
+  DocBuilder,
+  GroupBuilder,
+  measureTextBlock,
+  assertAsciiName,
+};

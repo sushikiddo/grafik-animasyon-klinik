@@ -1,0 +1,26 @@
+{
+  "name": "grafik-animasyon-klinik",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "ciz": "node tasarim/ciz.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sushikiddo/grafik-animasyon-klinik.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/sushikiddo/grafik-animasyon-klinik/issues"
+  },
+  "homepage": "https://github.com/sushikiddo/grafik-animasyon-klinik#readme",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "ag-psd": "^34.2.6"
+  }
+}

@@ -490,7 +490,7 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
         color: COLORS.ink,
       });
       tg.text('cons_tablo', {
-        text: 'LDL 148 mg/dL (0–130)  ·  30.12.2026  ·  35 M',
+        text: 'LDL 148 mg/dL (0–130)  ·  30.12.2026  ·  35 m',
         x: sx + 18,
         y: boxY + 300,
         w: sw - 36,

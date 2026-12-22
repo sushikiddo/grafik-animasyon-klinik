@@ -219,7 +219,7 @@ function buildMobilRandevuDoc(assets3d = null) {
       color: COLORS.inkSecondary,
     });
     g.text('mesafe_ozet', {
-      text: 'ASANSÖR → 204 · 35 M',
+      text: 'ASANSÖR → 204 · 35 m',
       x: W - M - 180,
       y: startY,
       w: 180,

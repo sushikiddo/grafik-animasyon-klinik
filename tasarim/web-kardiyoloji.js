@@ -933,7 +933,7 @@ function buildKardiyolojiDoc(assets3d = null) {
         valign: 'middle',
       });
       rs.text('mesafe', {
-        text: 'ASANSÖR → ODA 204 · 35 M',
+        text: 'ASANSÖR → ODA 204 · 35 m',
         x: R - 240,
         y: contentY,
         w: 240,

@@ -1624,7 +1624,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         valign: 'middle',
       });
       rs.text('ozet', {
-        text: 'ASANSÖR → ODA 204 · 35 M',
+        text: 'ASANSÖR → ODA 204 · 35 m',
         x: R - 260,
         y: contentY,
         w: 260,

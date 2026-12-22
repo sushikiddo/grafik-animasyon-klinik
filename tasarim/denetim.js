@@ -70,11 +70,12 @@ for (const [ad, alt] of [['web', 12], ['mobil', 12], ['stil_rehberi', 12]]) {
 }
 
 console.log('\nSTIL REHBERI: ORTAK SMART OBJECTLER');
-const ozet = (p) => new Map((p.linkedFiles ?? []).map((f) => [f.name, require('node:crypto').createHash('md5').update(f.data).digest('hex')]));
-const st = ozet(psdler.stil_rehberi);
+// Bilesen adi iceriginin ozetini tasir (lib/bilesenler.js); dosya baytlari her Photoshop kaydinda degisir
+const adlar = (p) => new Set((p.linkedFiles ?? []).map((f) => f.name));
+const st = adlar(psdler.stil_rehberi);
 for (const ad of ['web', 'mobil']) {
-  const o = ozet(psdler[ad]); const ayni = [...o].filter(([, h]) => [...st.values()].includes(h)).map(([n]) => n); const yok = [...o].filter(([, h]) => ![...st.values()].includes(h)).map(([n]) => n);
-  yaz(ayni.length > 0, `${ad}: ${o.size} bilesenden ${ayni.length} tanesi stil rehberindekiyle birebir ayni`);
+  const o = [...adlar(psdler[ad])]; const ayni = o.filter((n) => st.has(n)); const yok = o.filter((n) => !st.has(n));
+  yaz(ayni.length > 0, `${ad}: ${o.length} bilesenden ${ayni.length} tanesi stil rehberindekiyle ayni`);
   console.log(`         ortak: ${ayni.join(', ')}\n         yalniz ${ad}: ${yok.join(', ')}`);
 }
 const mk = []; gez(psdler.mockup.children, (x) => { if (x.placedLayer) mk.push(x.name); });

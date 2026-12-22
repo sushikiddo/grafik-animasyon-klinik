@@ -198,7 +198,7 @@ gorsel(kirp('web-comp-02_menu_acik.jpg', 0, 560), '02_menu_acik · Bölümler me
 yanyana([(kirp('web-comp-03_buton_hover.jpg', 120, 380, 720), '03_buton_hover · Birincil düğmenin üzerine gelindiğinde'),
          (kirp('web-comp-04_kat_2_secili.jpg', 760, 740), '04_kat_2_secili · Tablo 2. kata süzülüyor, kat planı açılıyor')])
 h2('Katman yapısı')
-p('Her artboard’da bölümler numaralı ve renk etiketli gruplarda: 01_ust_bar, 02_giris, 03_bugun, 04_yol_bulma… web.psd toplam 1292 katman, 200 grup ve 87 Smart Object içerir; bütün katmanlar adlandırıldı.')
+p('Her artboard’da bölümler numaralı ve renk etiketli gruplarda: 01_ust_bar, 02_giris, 03_bugun, 04_yol_bulma… web.psd içinde 3 artboard, 197 grup ve 1092 katman var; katmanların 87’si Smart Object. Bütün katmanlar adlandırıldı.')
 gorsel(kirp('web-katman_yapisi.jpg', en=1700), 'web.psd · Artboard’lar, 12 kolon kılavuzu, Layer Comps ve Layers panelleri (Photoshop)', cm=13)
 
 # ---- 6

@@ -12,7 +12,7 @@ from xml.sax.saxutils import escape
 sablon, cikti, vesika, kimlik, hedef = map(Path, sys.argv[1:6])
 link = sys.argv[6] if len(sys.argv) > 6 else None
 gecici = Path(tempfile.mkdtemp())
-eksik, medya, govde = [], [], []
+eksik, medya, govde, baglar = [], [], [], []
 LACIVERT, TAM, YARIM = '1F3A5F', 9638, 4819  # dxa
 
 
@@ -34,11 +34,17 @@ def kirp(ad, y=None, h=None, w=None, x=0, en=1400):
     return out
 
 
-def calis(metin, *, b=False, i=False, renk=None, sz=22):
+def calis(metin, *, b=False, i=False, u=False, renk=None, sz=22):
     return (f'<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:cs="Calibri" w:eastAsia="Calibri" w:hAnsi="Calibri"/>'
             f'{"<w:b/><w:bCs/>" if b else ""}{"<w:i/><w:iCs/>" if i else ""}'
-            f'{f"""<w:color w:val="{renk}"/>""" if renk else ""}<w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/></w:rPr>'
+            f'{f"""<w:color w:val="{renk}"/>""" if renk else ""}<w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/>{"<w:u w:val=\'single\'/>" if u else ""}</w:rPr>'
             f'<w:t xml:space="preserve">{escape(metin)}</w:t></w:r>')
+
+
+def bag(adres):  # tiklanabilir dis baglanti
+    if adres not in baglar:
+        baglar.append(adres)
+    return f'<w:hyperlink r:id="rIdL{baglar.index(adres) + 1}">{calis(adres, renk="0563C1", u=True)}</w:hyperlink>'
 
 
 def zengin(metin, **k):  # **kalin** parcalar
@@ -127,7 +133,7 @@ govde += [
 bilgi = [('Öğrenci No', kim['no']), ('Adı Soyadı', kim['ad']), ('Cep Tel No', kim['tel']),
          ('YouTube Linki', link or '[VİDEO YÜKLENİNCE EKLENECEK]'), ('Seçilen Konu', 'Akıllı Klinik'),
          ('Hedef Kitle', 'Antalya’da randevulu gelen yetişkin hastalar ve hasta yakınları; özellikle telefondan bakan ve binayı ilk kez ziyaret edenler')]
-ic = ''.join(par(calis(a, b=True, renk=LACIVERT), '<w:spacing w:after="20"/>') + par(calis(d), '<w:spacing w:after="140"/>') for a, d in bilgi)
+ic = ''.join(par(calis(a, b=True, renk=LACIVERT), '<w:spacing w:after="20"/>') + par(bag(d) if d == link else calis(d), '<w:spacing w:after="140"/>') for a, d in bilgi)
 tablo([[par(resim(vesika, 3.6, 'Vesikalık fotoğraf'), '<w:jc w:val="center"/>'), ic]], [2900, 6738])
 govde.append(par(calis('Aralık 2026', renk='666666'), '<w:spacing w:before="600"/><w:jc w:val="center"/>'))
 
@@ -218,7 +224,7 @@ h1('7. Sunum', yeni=False)
 p('Mockup sahneleri hazır şablon kullanılmadan Blender’da modellendi. mockup.psd içinde ekran görüntüleri Smart Object’tir; içerik değiştirildiğinde sahnedeki ekran da güncellenir.')
 yanyana([(kirp('mockup-web.jpg'), 'mockup-web.jpg · Ana sayfa dizüstü bilgisayarda'),
          (kirp('mockup-mobil.jpg'), 'mockup-mobil.jpg · Ana ekran telefonda')])
-p(f'**Anlatım videosu:** {link or "[VİDEO YÜKLENİNCE EKLENECEK]"}')
+govde.append(par(zengin('**Anlatım videosu:** ') + (bag(link) if link else calis('[VİDEO YÜKLENİNCE EKLENECEK]')), '<w:spacing w:after="120"/>'))
 
 # ---- 8
 h1('8. Kaynaklar ve araçlar')
@@ -245,7 +251,9 @@ with zipfile.ZipFile(sablon) as z:
     iliski = re.sub(r'<Relationship [^>]*relationships/(image|hyperlink)"[^>]*/>', '', iliski)
     iliski = iliski.replace('</Relationships>', ''.join(
         f'<Relationship Id="rIdG{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/g{n}.jpg"/>'
-        for n in range(1, len(medya) + 1)) + '</Relationships>')
+        for n in range(1, len(medya) + 1)) + ''.join(
+        f'<Relationship Id="rIdL{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="{escape(a)}" TargetMode="External"/>'
+        for n, a in enumerate(baglar, 1)) + '</Relationships>')
     with zipfile.ZipFile(hedef, 'w', zipfile.ZIP_DEFLATED) as o:
         for ad in z.namelist():
             if ad.endswith('/') or ad.startswith('word/media/') or ad in ('word/document.xml', 'word/_rels/document.xml.rels'):

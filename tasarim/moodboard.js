@@ -661,7 +661,7 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
         w: cw - 150,
         h: fh - 20,
         fallbackKind: 'kesit',
-        fallbackLabel: '3D Bina Kesiti (bina-kesit.png)',
+        fallbackLabel: '3D Bina Kesiti',
       });
 
       // Sag ic kenarda 4 kat rozeti dikey seridi
@@ -725,7 +725,7 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
         w: leftW - 12,
         h: ph - 12,
         fallbackKind: 'plan',
-        fallbackLabel: '3D Kat 2 Rota (kat-2-rota.png)',
+        fallbackLabel: '3D Kat 2 Rota',
       });
     });
 
@@ -1092,7 +1092,7 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
 
       // Koyu tipografik vurgu kutusu
       const darkY = 130;
-      const darkH = 160;
+      const darkH = 174;
       hg.rect('koyu_zemin', {
         x: rx,
         y: darkY,
@@ -1148,21 +1148,21 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
         color: COLORS.inkOnDarkMuted,
       });
 
-      // 4 kelimenin kisa karsiliklari (y: 300..444)
+      // 4 kelimenin kisa karsiliklari (y: 312..444)
       const defs = [
         { k: 'NET', v: 'Her öğenin tek bir görevi var; süs ve fazlalık yok.' },
         { k: 'AÇIK', v: 'Kat, oda numarası ve saat ilk bakışta seçilir.' },
         { k: 'DÜZENLİ', v: '12 kolon, ince çizgiler ve hizalı veri sütunları.' },
         { k: 'OKUNAKLI', v: 'Yüksek kontrast, büyük Bahnschrift tabela rakamları.' },
       ];
-      let dy = 300;
+      let dy = 312;
       defs.forEach((d, idx) => {
         hg.text(`tanim_k_${idx}`, {
           text: d.k,
           x: rx,
           y: dy,
           w: 92,
-          h: 34,
+          h: 33,
           size: 11.5,
           lineHeight: 15,
           weight: 'bold',
@@ -1175,13 +1175,13 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
           x: rx + 96,
           y: dy,
           w: rw - 96,
-          h: 34,
+          h: 33,
           size: 12.5,
           lineHeight: 17,
           color: COLORS.inkSecondary,
           valign: 'middle',
         });
-        dy += 34;
+        dy += 33;
         hg.line(`tanim_cizgi_${idx}`, {
           x1: rx,
           y1: dy + 0.5,
@@ -1193,11 +1193,26 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
       });
     });
 
-    // C2. Kacinilanlar (y: 462..768)
+    // C2. Kacinilanlar (icerik yuksekligine gore)
+    const bans = [
+      'Slogan ağırlıklı açılış şablonları ve boş sıfatlar ("sakin", "zahmetsiz")',
+      'Mor, neon, gradyan, cam efekti (glassmorphism) ve yumuşak gölgeler',
+      'Her bilgiyi ayrı kart veya renkli etiket hapı (pill) içine hapsetmek',
+      'Uydurma istatistik ("18.000+ hasta", "%96"), yıldızlı yorum ve ödül afişi',
+      'Görselin üstünde süzülen bilgi kutuları ve stok hastane fotoğrafları',
+    ];
+    const ky = 484;
+    let kacinBottom = 690;
     g.group('kacinilanlar', (kg) => {
-      drawPanelTag(kg, 'kacin', { num: '09', title: 'KAÇINILANLAR', right: 'YON.MD KURALLARI', x: rx, y: 462, w: rw });
-      const ky = 484;
-      const kh = 282;
+      drawPanelTag(kg, 'kacin', { num: '09', title: 'KAÇINILANLAR', right: 'TASARIM SINIRLARI', x: rx, y: 462, w: rw });
+      let estBy = ky + 14;
+      bans.forEach((b) => {
+        const m = kg.measureText({ text: b, w: rw - 54, size: 13, lineHeight: 19 });
+        estBy += m.height + 10;
+      });
+      const kh = Math.round(estBy - ky + 6);
+      kacinBottom = ky + kh;
+
       kg.rect('zemin', {
         x: rx,
         y: ky,
@@ -1209,13 +1224,6 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
         strokeWidth: 1,
       });
 
-      const bans = [
-        'Slogan ağırlıklı açılış şablonları ve boş sıfatlar ("sakin", "zahmetsiz")',
-        'Mor, neon, gradyan, cam efekti (glassmorphism) ve yumuşak gölgeler',
-        'Her bilgiyi ayrı kart veya renkli etiket hapı (pill) içine hapsetmek',
-        'Uydurma istatistik ("18.000+ hasta", "%96"), yıldızlı yorum ve ödül afişi',
-        'Görselin üstünde süzülen bilgi kutuları ve stok hastane fotoğrafları',
-      ];
       let by = ky + 14;
       bans.forEach((b, i) => {
         kg.text(`yasak_x_${i}`, {
@@ -1252,11 +1260,14 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
       });
     });
 
-    // C3. Referans inceleme — Acibadem (y: 786..1160)
+    // C3. Referans inceleme — Acibadem (kacinilanlardan kazanilan alan gorsele verilir)
     g.group('referans_acibadem', (ag) => {
-      drawPanelTag(ag, 'ref', { num: '10', title: 'REFERANS · ACIBADEM.COM.TR', right: '22.12.2026', x: rx, y: 786, w: rw });
-      const ay = 808;
-      const imgH = 248;
+      const refTagY = kacinBottom + 20;
+      drawPanelTag(ag, 'ref', { num: '10', title: 'REFERANS · ACIBADEM.COM.TR', right: '22.12.2026', x: rx, y: refTagY, w: rw });
+      const ay = refTagY + 22;
+      const noteH = 92;
+      const noteY = 1160 - noteH;
+      const imgH = noteY - 12 - ay;
       ag.rect('cerceve', {
         x: rx,
         y: ay,
@@ -1277,13 +1288,12 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
       });
 
       // Altta iki sutunlu kisa karsilastirma notu (y: 1068..1160)
-      const noteY = ay + imgH + 12;
       const halfW = Math.floor((rw - 16) / 2);
       ag.rect('not_zemin', {
         x: rx,
         y: noteY,
         w: rw,
-        h: 92,
+        h: noteH,
         r: RADIUS.paper,
         fill: COLORS.paper,
         stroke: COLORS.lineStrong,
@@ -1331,7 +1341,7 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
         color: COLORS.ink,
       });
       ag.text('fark_metin', {
-        text: 'Slogan ve çift buton yerine 3D kesit, kat rengi ve oda numarası.',
+        text: 'Slogan ve kalabalık kısayollar yerine 3D kesit, kat rengi ve oda numarası.',
         x: rx + halfW + 20,
         y: noteY + 32,
         w: halfW - 18,

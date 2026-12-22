@@ -331,28 +331,30 @@ function buildMobilAkisDoc({ ekran1 = null, ekran2 = null, ekran3 = null } = {})
   // 02. AKIS OKLARI (ekranlardan ONCE eklendigi icin en USTTE cizilir!)
   // =========================================================================
   doc.section('02_akis_oklari', (g) => {
-    // 1. Hamburger (Ekran 1) -> Acik Menu (Ekran 2, sag ustte basliktan bos alana iner)
-    const hamCx = Math.round(rHamburger.x + rHamburger.w / 2);
-    const hamCy = Math.round(rHamburger.y + rHamburger.h / 2);
+    // 1. Hamburger (Ekran 1) -> Acik Menu (Ekran 2): sol kenardan telefon disina cikip yukaridan dolanir
+    const hamStartX = rHamburger.x - 2;
+    const hamStartY = rHamburger.y + 6;
+    const hamRailX = s1.x - 16;
     const s2TargetX = s2.x + s2.w - 48;
     drawFlowArrow(g, 'hamburger_menu', {
       num: '1',
       points: [
-        [hamCx, hamCy],
-        [hamCx, 134],
+        [hamStartX, hamStartY],
+        [hamRailX, hamStartY],
+        [hamRailX, 134],
         [s2TargetX, 134],
         [s2TargetX, s2.y - 2],
       ],
       color: COLORS.ink,
       label: 'Hamburger → Menü açılır',
-      labelX: Math.round((s2TargetX + hamCx) / 2 - 104),
+      labelX: Math.round((s2TargetX + hamRailX) / 2 - 104),
       labelY: 120,
       labelW: 208,
       highlightRect: rHamburger,
     });
 
     // 2. "Detayi ac" (Ekran 1) -> Randevu Detayi (Ekran 3)
-    const detX = Math.round(rDetayiAc.x + 76);
+    const detX = rDetayiAc.x + rDetayiAc.w + 2;
     const detY = Math.round(rDetayiAc.y + rDetayiAc.h / 2);
     drawFlowArrow(g, 'detayi_ac_randevu', {
       num: '2',
@@ -368,30 +370,30 @@ function buildMobilAkisDoc({ ekran1 = null, ekran2 = null, ekran3 = null } = {})
       highlightRect: rDetayiAc,
     });
 
-    // 3. Kapat X (Ekran 2) -> Ana Ekran (Ekran 1)
-    const kapCx = Math.round(rKapat.x + rKapat.w / 2);
+    // 3. Kapat X (Ekran 2) -> Ana Ekran (Ekran 1): sag kenardan baslar, ikon gorunur
+    const kapStartX = rKapat.x + rKapat.w + 2;
     const kapCy = Math.round(rKapat.y + rKapat.h / 2);
     drawFlowArrow(g, 'kapat_ana_ekran', {
       num: '3',
       points: [
-        [kapCx, kapCy],
+        [kapStartX, kapCy],
         [s1.x - 2, kapCy],
       ],
       color: COLORS.ink,
       label: 'Kapat (×) → Ana ekran',
       labelX: s2.x + s2.w + 18,
-      labelY: kapCy - 40,
+      labelY: kapCy + 14,
       labelW: 172,
       highlightRect: rKapat,
     });
 
-    // 4. Geri <- (Ekran 3) -> Ana Ekran (Ekran 1)
-    const geriCx = Math.round(rGeri.x + rGeri.w / 2);
+    // 4. Geri <- (Ekran 3) -> Ana Ekran (Ekran 1): sol kenardan baslar, ikon gorunur
+    const geriStartX = rGeri.x - 2;
     const geriCy = Math.round(rGeri.y + rGeri.h / 2);
     drawFlowArrow(g, 'geri_ana_ekran', {
       num: '4',
       points: [
-        [geriCx, geriCy],
+        [geriStartX, geriCy],
         [s1.x + s1.w + 2, geriCy],
       ],
       color: COLORS.ink,
@@ -402,8 +404,8 @@ function buildMobilAkisDoc({ ekran1 = null, ekran2 = null, ekran3 = null } = {})
       highlightRect: rGeri,
     });
 
-    // 5. Menude K2 satiri (Ekran 2) -> Kardiyoloji (kesik cizgili sonraki ekran)
-    const k2StartX = rK2.x + 26;
+    // 5. Menude K2 satiri (Ekran 2) -> Kardiyoloji (sol kenardan baslar, K2 rozeti gorunur)
+    const k2StartX = rK2.x - 2;
     const k2StartY = Math.round(rK2.y + rK2.h / 2);
     const k2EndY = Math.round(nextKard.y + nextKard.h / 2);
     drawFlowArrow(g, 'k2_kardiyoloji', {
@@ -423,8 +425,8 @@ function buildMobilAkisDoc({ ekran1 = null, ekran2 = null, ekran3 = null } = {})
       highlightRect: rK2,
     });
 
-    // 6. Menude Randevu Al dugmesi (Ekran 2) -> Randevu Formu (kesik cizgili sonraki ekran)
-    const randStartX = rRandevuAl.x + 26;
+    // 6. Menude Randevu Al dugmesi (Ekran 2) -> Randevu Formu (sol kenardan baslar)
+    const randStartX = rRandevuAl.x - 2;
     const randStartY = Math.round(rRandevuAl.y + rRandevuAl.h / 2);
     const randEndY = Math.round(nextRand.y + nextRand.h / 2);
     drawFlowArrow(g, 'randevu_al_form', {
@@ -636,16 +638,16 @@ function buildMobilAkisDoc({ ekran1 = null, ekran2 = null, ekran3 = null } = {})
     });
 
     const summary = [
-      { n: '1', t: 'Hamburger (20, 47 · 44×44) → Açık Menü' },
-      { n: '2', t: 'Detayı aç (211, 396) → Randevu Detayı' },
-      { n: '3', t: 'Kapat × (326, 46 · 44×44) → Ana Ekran' },
-      { n: '4', t: 'Geri ← (20, 46 · 44×44) → Ana Ekran' },
-      { n: '5', t: 'Menü K2 satırı (20, 508 · h=52) → Kardiyoloji' },
-      { n: '6', t: 'Randevu Al (20, 730 · h=48) → Randevu Formu' },
+      { n: '1', t: 'Hamburger (üst sol) → Açık Menü' },
+      { n: '2', t: 'Detayı aç (randevu fişi) → Randevu Detayı' },
+      { n: '3', t: 'Kapat × (üst sağ) → Ana Ekran' },
+      { n: '4', t: 'Geri ← (üst sol) → Ana Ekran' },
+      { n: '5', t: 'K2 satırı (menü kat listesi) → Kardiyoloji' },
+      { n: '6', t: 'Randevu Al (menü alt düğme) → Randevu Formu' },
     ];
 
     g.text('ozet_baslik', {
-      text: 'GEÇİŞ TABLOSU (KOORDİNATLAR: mobil.js / mobil-menu.js / mobil-randevu.js · 390×844)',
+      text: 'GEÇİŞ TABLOSU · MOBİL EKRANLAR (390×844)',
       x: 48,
       y: sy + 16,
       w: 1120,

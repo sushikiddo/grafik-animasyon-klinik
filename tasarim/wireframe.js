@@ -1330,8 +1330,7 @@ function buildWireframePanoDoc(docs = null) {
   };
 
   const notesY = topY + hMob + 44; // ~599
-  const notesH = Math.max(820, topY + hAna - notesY);
-  const H = Math.max(1620, topY + hAna + 72, notesY + notesH + 56);
+  const H = Math.max(1620, topY + hAna + 72);
 
   const doc = new DocBuilder(W, H, { background: GRAY.bg });
   const rng = createRng(909);
@@ -1341,16 +1340,16 @@ function buildWireframePanoDoc(docs = null) {
     {
       num: '1',
       target: 'anasayfa',
-      rx: 0.72,
-      ry: 0.012,
-      title: 'Tek satır üst bar ve tek birincil eylem',
-      body: 'Rakip sitelerdeki çift Randevu Al tekrarı kaldırıldı; gezinme 5 öğede sabit tutuldu.',
+      rx: 0.68,
+      ry: 0.008,
+      title: 'Tek satır üst bar',
+      body: 'Beş menü öğesi, telefon ve tek dolu düğme; randevu her sayfada aynı yerde.',
     },
     {
       num: '2',
       target: 'anasayfa',
-      rx: 0.56,
-      ry: 0.085,
+      rx: 0.75,
+      ry: 0.037,
       title: 'Slogan yerine 3D bina kesiti ve kat rayı',
       body: 'İlk ekranda 4 katlı bina ve oda eşleştirmesi doğrudan okunur; görsel bilgi taşır.',
     },
@@ -1365,24 +1364,24 @@ function buildWireframePanoDoc(docs = null) {
     {
       num: '4',
       target: 'anasayfa',
-      rx: 0.62,
-      ry: 0.415,
+      rx: 0.84,
+      ry: 0.345,
       title: 'Asansörden odaya 3D kat planı rotası',
       body: 'İncelenen üç rakip sitede eksik olan bina içi yönlendirme somut adımlarla gösterilir.',
     },
     {
       num: '5',
       target: 'anasayfa',
-      rx: 0.34,
-      ry: 0.575,
+      rx: 0.51,
+      ry: 0.462,
       title: 'Klinik belge dilinde örnek tahlil kâğıdı',
       body: 'Referans dışı değerler süs renk yerine sade çerçeveyle işaretlenir; okunabilirlik korunur.',
     },
     {
       num: '6',
       target: 'kardiyoloji',
-      rx: 0.32,
-      ry: 0.085,
+      rx: 0.53,
+      ry: 0.098,
       title: 'İç sayfada önce konum, sonra tanı koymayan bilgi',
       body: 'Kardiyoloji · K2 · Oda 204 başlığı ilk satırdadır; belirtiler tanı koymadan listelenir.',
     },
@@ -1397,24 +1396,24 @@ function buildWireframePanoDoc(docs = null) {
     {
       num: '8',
       target: 'iletisim',
-      rx: 0.66,
-      ry: 0.275,
+      rx: 0.87,
+      ry: 0.232,
       title: 'Şematik kroki ve ayrık 112 acil uyarısı',
       body: 'Lara Cad., ana giriş ve arka otopark ilişkisi krokide; acil servis olmadığı 112 notunda verilir.',
     },
     {
       num: '9',
       target: 'mobil1',
-      rx: 0.50,
-      ry: 0.34,
+      rx: 0.88,
+      ry: 0.303,
       title: 'Mobilde ilk bakışta koparma çizgili randevu fişi',
       body: 'Tarih, saat, sıra no, Oda 204 ve mini K2 planı ana ekranda kaydırmadan görülür.',
     },
     {
       num: '10',
       target: 'mobil2',
-      rx: 0.50,
-      ry: 0.62,
+      rx: 0.87,
+      ry: 0.690,
       title: 'En az 44 px dokunma alanı ve tek kolon akış',
       body: 'Menü satırları 48–52 px, birincil/ikincil eylem düğmeleri tam genişlikte 48 px tutulur.',
     },
@@ -1476,7 +1475,7 @@ function buildWireframePanoDoc(docs = null) {
       color: GRAY.mid,
     });
     g.text('meta', {
-      text: 'SÜREÇ BELGESİ 04 · BALSAMIQ / GRİ YAPI AŞAMASI',
+      text: 'SÜREÇ BELGESİ 04 · GRİ YAPI AŞAMASI',
       x: W - 56 - 460,
       y: 34,
       w: 460,
@@ -1550,11 +1549,20 @@ function buildWireframePanoDoc(docs = null) {
   doc.section('04_gerekce_notlari_listesi', (g) => {
     const nx = 1532;
     const nw = 612;
+
+    let estNy = notesY + 62;
+    callouts.forEach((c) => {
+      const tm = g.measureText({ text: c.title, w: nw - 74, size: 14.5, lineHeight: 19, weight: 'semibold' });
+      const bm = g.measureText({ text: c.body, w: nw - 74, size: 13.5, lineHeight: 19 });
+      estNy += 2 + tm.height + 4 + bm.height + 16;
+    });
+    const actualNotesH = Math.round(estNy - notesY + 12);
+
     wfRect(g, 'notlar_zemin', {
       x: nx,
       y: notesY,
       w: nw,
-      h: notesH,
+      h: actualNotesH,
       fill: GRAY.surface,
       stroke: GRAY.dark,
       strokeWidth: 1.5,
@@ -1566,16 +1574,16 @@ function buildWireframePanoDoc(docs = null) {
       x: nx + 20,
       y: notesY + 18,
       w: nw - 40,
-      size: 13,
-      lineHeight: 17,
+      size: 13.5,
+      lineHeight: 18,
       weight: 'bold',
       family: 'mono',
       tracking: 25,
       color: GRAY.ink,
     });
-    wfLine(g, 'notlar_ust_cizgi', { x1: nx + 20, y1: notesY + 46, x2: nx + nw - 20, y2: notesY + 46, stroke: GRAY.dark, strokeWidth: 1.4 }, rng);
+    wfLine(g, 'notlar_ust_cizgi', { x1: nx + 20, y1: notesY + 48, x2: nx + nw - 20, y2: notesY + 48, stroke: GRAY.dark, strokeWidth: 1.4 }, rng);
 
-    let ny = notesY + 58;
+    let ny = notesY + 62;
     callouts.forEach((c, idx) => {
       g.group(`gerekce_${c.num}`, (ng) => {
         ng.circle('daire', { cx: nx + 33, cy: ny + 14, r: 12, fill: GRAY.dark });
@@ -1598,23 +1606,23 @@ function buildWireframePanoDoc(docs = null) {
           x: nx + 54,
           y: ny + 2,
           w: nw - 74,
-          size: 13.5,
-          lineHeight: 18,
+          size: 14.5,
+          lineHeight: 19,
           weight: 'semibold',
           color: GRAY.ink,
         });
         const b = ng.text('metin', {
           text: c.body,
           x: nx + 54,
-          y: t.bottom + 3,
+          y: t.bottom + 4,
           w: nw - 74,
-          size: 12.5,
-          lineHeight: 17,
+          size: 13.5,
+          lineHeight: 19,
           color: GRAY.mid,
         });
-        ny = b.bottom + 12;
+        ny = b.bottom + 16;
         if (idx < callouts.length - 1) {
-          wfLine(ng, 'ayirici', { x1: nx + 20, y1: ny - 4, x2: nx + nw - 20, y2: ny - 4, stroke: GRAY.line, strokeWidth: 1 }, rng);
+          wfLine(ng, 'ayirici', { x1: nx + 20, y1: ny - 6, x2: nx + nw - 20, y2: ny - 6, stroke: GRAY.line, strokeWidth: 1 }, rng);
         }
       }, { opened: false });
     });
@@ -1623,39 +1631,45 @@ function buildWireframePanoDoc(docs = null) {
     const sumX = 1040;
     const sumY = pos.iletisim.y + pos.iletisim.h + 44;
     const sumW = 460;
-    const sumH = Math.max(260, notesY + notesH - sumY);
-    if (sumH >= 220) {
-      g.group('wireframe_ozet_kutusu', (sg) => {
-        wfRect(sg, 'kutu', { x: sumX, y: sumY, w: sumW, h: sumH, fill: GRAY.surface, stroke: GRAY.lineDark, strokeWidth: 1.4, amp: 1.1 }, rng);
-        sg.text('baslik', {
-          text: 'WIREFRAME YAPI ÖZETİ',
-          x: sumX + 20,
-          y: sumY + 18,
-          w: sumW - 40,
-          size: 12.5,
-          lineHeight: 16,
-          weight: 'bold',
-          family: 'mono',
-          tracking: 25,
-          color: GRAY.ink,
-        });
-        wfLine(sg, 'ust', { x1: sumX + 20, y1: sumY + 44, x2: sumX + sumW - 20, y2: sumY + 44, stroke: GRAY.dark }, rng);
+    const specs = [
+      { k: 'RENK VE GÖRSEL', v: 'Yalnız gri tonlar; 3D ve kroki yerine çapraz çizgili kutular.' },
+      { k: 'METİN HİYERARŞİSİ', v: 'Başlıklar, menüler ve düğmeler okunur; gövde metni çizgilerle gösterilir.' },
+      { k: 'WEB IZGARASI', v: '1440 px · 12 kolon · 80 px kenar · 24 px oluk.' },
+      { k: 'MOBİL ÖLÇÜSÜ', v: '390×844 px · 4 kolon · dokunma alanı ≥ 44 px.' },
+      { k: 'TEZ KARŞILIĞI', v: 'Canbazoğlu (2013) 3.2.2–3.2.3: renk öncesi yapı ve üstünde eleştiri notları.' },
+    ];
+    let estSy = sumY + 60;
+    specs.forEach((sp) => {
+      const vm = g.measureText({ text: sp.v, w: sumW - 40, size: 13.5, lineHeight: 19 });
+      estSy += 18 + vm.height + 16;
+    });
+    const actualSumH = Math.round(estSy - sumY + 10);
 
-        const specs = [
-          { k: 'RENK VE GÖRSEL', v: 'Yalnız gri tonlar; 3D ve kroki yerine çapraz çizgili kutular.' },
-          { k: 'METİN HİYERARŞİSİ', v: 'Başlıklar, menüler ve düğmeler okunur; gövde metni çizgilerle gösterilir.' },
-          { k: 'WEB IZGARASI', v: '1440 px · 12 kolon · 80 px kenar · 24 px oluk.' },
-          { k: 'MOBİL ÖLÇÜSÜ', v: '390×844 px · 4 kolon · dokunma alanı ≥ 44 px.' },
-          { k: 'TEZ KARŞILIĞI', v: 'Canbazoğlu (2013) 3.2.2–3.2.3: renk öncesi yapı ve üstünde eleştiri notları.' },
-        ];
-        let sy = sumY + 58;
-        specs.forEach((sp, i) => {
-          sg.text(`k_${i}`, { text: sp.k, x: sumX + 20, y: sy, w: sumW - 40, size: 10.5, lineHeight: 14, weight: 'bold', family: 'mono', color: GRAY.mid });
-          const v = sg.text(`v_${i}`, { text: sp.v, x: sumX + 20, y: sy + 16, w: sumW - 40, size: 12.5, lineHeight: 18, color: GRAY.ink });
-          sy = v.bottom + 14;
-        });
+    g.group('wireframe_ozet_kutusu', (sg) => {
+      wfRect(sg, 'kutu', { x: sumX, y: sumY, w: sumW, h: actualSumH, fill: GRAY.surface, stroke: GRAY.lineDark, strokeWidth: 1.4, amp: 1.1 }, rng);
+      sg.text('baslik', {
+        text: 'WIREFRAME YAPI ÖZETİ',
+        x: sumX + 20,
+        y: sumY + 18,
+        w: sumW - 40,
+        size: 13,
+        lineHeight: 17,
+        weight: 'bold',
+        family: 'mono',
+        tracking: 25,
+        color: GRAY.ink,
       });
-    }
+      wfLine(sg, 'ust', { x1: sumX + 20, y1: sumY + 46, x2: sumX + sumW - 20, y2: sumY + 46, stroke: GRAY.dark }, rng);
+
+      let sy = sumY + 60;
+      specs.forEach((sp, i) => {
+        sg.text(`k_${i}`, { text: sp.k, x: sumX + 20, y: sy, w: sumW - 40, size: 11.5, lineHeight: 15, weight: 'bold', family: 'mono', color: GRAY.mid });
+        const v = sg.text(`v_${i}`, { text: sp.v, x: sumX + 20, y: sy + 18, w: sumW - 40, size: 13.5, lineHeight: 19, color: GRAY.ink });
+        sy = v.bottom + 16;
+      });
+    });
+
+    doc.height = Math.max(H, notesY + actualNotesH + 56, sumY + actualSumH + 56);
   });
 
   return doc;

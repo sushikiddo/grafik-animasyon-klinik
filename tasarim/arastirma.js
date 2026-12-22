@@ -219,7 +219,7 @@ function buildArastirmaDoc({ acibadem = null, memorial = null, medicalpark = nul
       title: 'Konu, amaç ve hedef kitle',
       x: M,
       y: startY,
-      rightNote: 'Kaynak: arastirma/NOTLAR.md',
+      rightNote: 'Proje kapsamı · 22.12.2026',
       containerRight: R,
     });
 
@@ -393,7 +393,7 @@ function buildArastirmaDoc({ acibadem = null, memorial = null, medicalpark = nul
         ],
         weak: [
           'Ana başlıktaki slogan hastaya somut bir yönlendirme veya işlem bilgisi vermiyor.',
-          "'Randevu Al' eylemi yan yana bölgede iki kez tekrar ediyor; odak noktası dağılıyor.",
+          'İlk ekranda altı kısayol ve iki düğme aynı ağırlıkta; öncelik belirsiz.',
         ],
         summary: 'Hızlı işlem bağlantıları güçlü; ancak ilk ekranda bina içi yönlendirme bilgisi bulunmuyor.',
       },
@@ -410,7 +410,7 @@ function buildArastirmaDoc({ acibadem = null, memorial = null, medicalpark = nul
         ],
         weak: [
           'Dört kısayol kartının renk ve görsel dili birbirinden farklı; görsel bütünlük zayıflıyor.',
-          'Aynı randevu düğmesi ilk ekranda iki farklı noktada tekrarlanıyor.',
+          'Sabit canlı destek ve randevu düğmeleri içeriğin üstüne biniyor.',
         ],
         summary: 'Arama odaklı giriş pratik; kart dilindeki tutarsızlık ve bina rehberi eksikliği öne çıkıyor.',
       },
@@ -728,8 +728,8 @@ function buildArastirmaDoc({ acibadem = null, memorial = null, medicalpark = nul
       },
       {
         num: '03',
-        title: 'Tekrar etmeyen, net eylem hiyerarşisi',
-        body: 'Üst bar ve girişte çift buton tekrarına düşmeden net Randevu Al / Sonuç Sorgula ayrımı; bugün açık bölümler tablosunda tek tıkla kat süzme.',
+        title: 'İki net eylem',
+        body: 'Girişte yalnız Randevu Al (dolu) ve Sonuç Sorgula (çizgili) var; bugün açık bölümler tablosu tek tıkla kata göre süzülür.',
       },
       {
         num: '04',
@@ -834,7 +834,7 @@ function buildArastirmaDoc({ acibadem = null, memorial = null, medicalpark = nul
       valign: 'middle',
     });
     g.text('sag_not', {
-      text: 'arastirma/NOTLAR.md · 22.12.2026',
+      text: 'Süreç Belgesi 01 · 22.12.2026',
       x: R - 320,
       y: cursorY,
       w: 320,

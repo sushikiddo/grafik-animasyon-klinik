@@ -172,7 +172,7 @@ function buildSiteHaritasiDoc() {
       color: COLORS.ink,
     });
     g.text('kaynak_notu', {
-      text: 'Canbazoğlu (2013), s. 15–17 · 3.1.2 Bilgi Mimarisi üç bileşeni',
+      text: 'Canbazoğlu (2013), s. 18–21 · 3.1.2 Bilgi Mimarisi üç bileşeni',
       x: lx,
       y: 132,
       w: lw,
@@ -296,7 +296,7 @@ function buildSiteHaritasiDoc() {
       strokeWidth: 1.5,
     });
     pillars.forEach((p, idx) => {
-      const top = py + 16;
+      const top = py + 20;
       g.group(`bilesen_${p.slug}`, (pg) => {
         pg.text('kod', {
           text: `${p.num} · ${p.title}`,
@@ -313,13 +313,13 @@ function buildSiteHaritasiDoc() {
         const b = pg.text('aciklama', {
           text: p.body,
           x: lx,
-          y: top + 22,
+          y: top + 24,
           w: lw,
           size: 13.5,
-          lineHeight: 20,
+          lineHeight: 21,
           color: COLORS.inkSecondary,
         });
-        const nextY = b.bottom + 16;
+        const nextY = b.bottom + 20;
         pg.line('alt_cizgi', {
           x1: lx,
           y1: nextY + 0.5,
@@ -332,8 +332,8 @@ function buildSiteHaritasiDoc() {
       }, { opened: false });
     });
 
-    // Lejant kutusu (y: 944..1148)
-    const legY = 944;
+    // Lejant kutusu (cerceve altina dengeli yerlesir)
+    const legY = Math.round(py + 28);
     const legH = 204;
     g.group('gosterim_lejanti', (lg) => {
       lg.rect('zemin', {
@@ -581,7 +581,7 @@ function buildSiteHaritasiDoc() {
       const lastFloorCx = rx + 3 * (colW + colGap) + colW / 2;
 
       cg.line('bolumler_dikey', { x1: bolCx, y1: l1Y + l1H, x2: bolCx, y2: floorRailY, stroke: COLORS.ink, strokeWidth: 1.5 });
-      cg.line('katlar_yatay', { x1: firstFloorCx, y1: floorRailY, x2: lastFloorCx, y2: floorRailY, stroke: COLORS.ink, strokeWidth: 1.5 });
+      cg.line('katlar_yatay', { x1: Math.min(bolCx, firstFloorCx), y1: floorRailY, x2: lastFloorCx, y2: floorRailY, stroke: COLORS.ink, strokeWidth: 1.5 });
 
       floorCols.forEach((fc, idx) => {
         const fx = rx + idx * (colW + colGap);

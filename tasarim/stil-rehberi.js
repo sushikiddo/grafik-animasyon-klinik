@@ -73,7 +73,7 @@ function buildStilRehberiDoc() {
     });
 
     const desc = g.text('sayfa_aciklama', {
-      text: 'Yönlendirme tabelası ve klinik belge dili. Tüm web sayfaları ve mobil ekranlarda ortak kullanılan marka işareti, renk paleti, tipografi, akıllı bileşenler, ikon seti ve ızgara ölçütleri.',
+      text: 'Yönlendirme tabelası ve klinik belge dili. Tüm web sayfaları ve mobil ekranlarda ortak kullanılan marka işareti, renk paleti, tipografi, Smart Object bileşenleri, ikon seti ve ızgara ölçütleri.',
       x: M,
       y: h1.bottom + 14,
       w: webSpanW(1, 7),
@@ -155,7 +155,7 @@ function buildStilRehberiDoc() {
       x: M,
       y: startY,
       maxW: 720,
-      rightNote: 'Akıllı bileşen · logo({ size, ters })',
+      rightNote: 'Smart Object · Açık ve koyu zemin',
       containerRight: R,
     });
 
@@ -524,9 +524,9 @@ function buildStilRehberiDoc() {
     }
 
     drawSwatchRow('palet_ana', 'ANA RENKLER', [
-      { slug: 'ink', name: 'Mürekkep (ink)', hex: COLORS.ink, usage: 'Ana metin, birincil düğme, koyu alt bilgi, bina dolgu.' },
-      { slug: 'bg', name: 'Kâğıt Zemin (bg)', hex: COLORS.bg, usage: 'Tüm web sayfaları ve mobil ekranların ana zemini.' },
-      { slug: 'paper', name: 'Belge Kâğıdı (paper)', hex: COLORS.paper, usage: 'Randevu fişi, tahlil sonuç belgesi, girdi ve kroki zemini.' },
+      { slug: 'ink', name: 'Mürekkep', hex: COLORS.ink, usage: 'Ana metin, birincil düğme, koyu alt bilgi, bina dolgu.' },
+      { slug: 'bg', name: 'Kâğıt Zemin', hex: COLORS.bg, usage: 'Tüm web sayfaları ve mobil ekranların ana zemini.' },
+      { slug: 'paper', name: 'Belge Kâğıdı', hex: COLORS.paper, usage: 'Randevu fişi, tahlil sonuç belgesi, girdi ve kroki zemini.' },
     ], 4, 64);
 
     drawSwatchRow('palet_notr', 'NÖTR TONLAR', [
@@ -537,7 +537,7 @@ function buildStilRehberiDoc() {
     ], 3, 56);
 
     const lineNote = g.text('cizgi_token_notu', {
-      text: 'İnce çizgiler (#1C1F1E saydamlık): line %16 · lineStrong %25 · lineDark %48 · lineOnDark (#F4F1EA %18)',
+      text: 'İnce çizgiler (#1C1F1E saydamlık): %16 satır · %25 bölüm ayırıcı · %48 çerçeve · koyu zeminde #F4F1EA %18',
       x: M,
       y: cy - 12,
       w: CW,
@@ -605,7 +605,7 @@ function buildStilRehberiDoc() {
         valign: 'middle',
       });
       ug.text('ad', {
-        text: 'Acil Durum Kırmızısı (emergency)',
+        text: 'Acil Durum Kırmızısı',
         x: M + 116,
         y: cy + 14,
         w: 360,
@@ -809,7 +809,7 @@ function buildStilRehberiDoc() {
       x: M,
       y: startY,
       maxW: 720,
-      rightNote: 'Akıllı bileşen · butonBileseni(...) · Köşe 4 px',
+      rightNote: 'Smart Object · 3 durum · Köşe 4 px',
       containerRight: R,
     });
 
@@ -865,13 +865,13 @@ function buildStilRehberiDoc() {
     const buttonRows = [
       {
         tur: 'birincil',
-        title: 'Birincil (birincil)',
+        title: 'Birincil',
         desc: 'Ana eylem · 48 px · Segoe UI Semibold 14 px',
         etiket: 'Randevu Al',
       },
       {
         tur: 'ikincil',
-        title: 'İkincil (ikincil)',
+        title: 'İkincil',
         desc: 'Yardımcı eylem · 1.5 px çizgi · 48 px',
         etiket: 'Sonuç Sorgula',
       },
@@ -913,9 +913,9 @@ function buildStilRehberiDoc() {
             fontSize: 14,
           }), { x: col.x, y: by + 20 });
 
-          const strokeLabel = st.stroke ? ` · stroke ${st.stroke.startsWith('#') ? st.stroke : 'lineStrong'}` : '';
+          const strokeLabel = st.stroke ? ` · Çizgi ${st.stroke.startsWith('#') ? st.stroke : '#1C1F1E %25'}` : '';
           rg.text(`stil_${row.tur}_${durum}`, {
-            text: `fill ${st.fill}${strokeLabel}`,
+            text: `Dolgu ${st.fill}${strokeLabel}`,
             x: col.x,
             y: by + 76,
             w: col.w,
@@ -990,7 +990,7 @@ function buildStilRehberiDoc() {
         icon: 'phone',
       }), { x: webColX(6), y: by + 20 });
       vg.text('etiket_telefon', {
-        text: '170 × 48 · İkon: phone',
+        text: '170 × 48 · Telefon ikonu',
         x: webColX(6),
         y: by + 76,
         w: 190,
@@ -1010,7 +1010,7 @@ function buildStilRehberiDoc() {
         icon: 'navigation',
       }), { x: webColX(8), y: by + 20 });
       vg.text('etiket_mobil', {
-        text: '350 × 48 · Mobil tam genişlik · İkon: navigation',
+        text: '350 × 48 · Mobil tam genişlik · Yol tarifi',
         x: webColX(8),
         y: by + 76,
         w: 380,
@@ -1054,7 +1054,7 @@ function buildStilRehberiDoc() {
       x: M,
       y: startY,
       maxW: 720,
-      rightNote: 'Akıllı bileşen · girdi(...) · Genişlik 411 px (4 kolon)',
+      rightNote: 'Smart Object · 3 tür × 3 durum · 4 kolon',
       containerRight: R,
     });
 
@@ -1104,7 +1104,7 @@ function buildStilRehberiDoc() {
     const inputGroups = [
       {
         tur: 'metin',
-        heading: 'METİN ALANI (tur: "metin" · 48 px)',
+        heading: 'METİN ALANI · 48 PX',
         h: 48,
         labels: {
           normal: '0 (5XX) XXX XX XX',
@@ -1114,7 +1114,7 @@ function buildStilRehberiDoc() {
       },
       {
         tur: 'secim',
-        heading: 'SEÇİM ALANI (tur: "secim" · 48 px)',
+        heading: 'SEÇİM ALANI · 48 PX',
         h: 48,
         labels: {
           normal: 'Kardiyoloji Muayenesi (Oda 204)',
@@ -1124,7 +1124,7 @@ function buildStilRehberiDoc() {
       },
       {
         tur: 'onay',
-        heading: 'ONAY KUTUSU (tur: "onay" · 44 px)',
+        heading: 'ONAY KUTUSU · 44 PX',
         h: 44,
         labels: {
           normal: 'KVKK aydınlatma metnini okudum.',
@@ -1202,29 +1202,29 @@ function buildStilRehberiDoc() {
     });
 
     const icons = [
-      { id: 'phone', label: 'Telefon' },
-      { id: 'calendar', label: 'Takvim' },
-      { id: 'clock', label: 'Saat' },
-      { id: 'mapPin', label: 'Konum' },
-      { id: 'navigation', label: 'Yol Tarifi' },
-      { id: 'rotate3d', label: '3D Döndür' },
-      { id: 'fileText', label: 'Belge / Sonuç' },
-      { id: 'flask', label: 'Laboratuvar' },
-      { id: 'pill', label: 'Reçete' },
-      { id: 'bell', label: 'Bildirim' },
-      { id: 'home', label: 'Ana Sayfa' },
-      { id: 'user', label: 'Profil' },
-      { id: 'menu', label: 'Menü' },
-      { id: 'close', label: 'Kapat' },
-      { id: 'check', label: 'Onay' },
-      { id: 'download', label: 'İndir' },
-      { id: 'chevronRight', label: 'İleri' },
-      { id: 'chevronLeft', label: 'Geri' },
-      { id: 'chevronDown', label: 'Açılır Ok' },
-      { id: 'image', label: 'Görsel' },
-      { id: 'signal', label: 'Sinyal' },
-      { id: 'wifi', label: 'Wi-Fi' },
-      { id: 'battery', label: 'Pil' },
+      { id: 'phone', label: 'Telefon', usage: 'Üst bar, iletişim' },
+      { id: 'calendar', label: 'Takvim', usage: 'Randevu tarihi' },
+      { id: 'clock', label: 'Saat', usage: 'Çalışma saatleri' },
+      { id: 'mapPin', label: 'Konum', usage: 'Adres, kat ve oda' },
+      { id: 'navigation', label: 'Yol Tarifi', usage: '3D rota yönlendirme' },
+      { id: 'rotate3d', label: '3D Döndür', usage: 'Bina kesiti kontrolü' },
+      { id: 'fileText', label: 'Belge / Sonuç', usage: 'Tahlil sonuç belgesi' },
+      { id: 'flask', label: 'Laboratuvar', usage: 'Kan alma bölümü' },
+      { id: 'pill', label: 'Reçete', usage: 'Mobil hızlı işlemler' },
+      { id: 'bell', label: 'Bildirim', usage: 'Mobil üst bar' },
+      { id: 'home', label: 'Ana Sayfa', usage: 'Mobil alt menü' },
+      { id: 'user', label: 'Profil', usage: 'Mobil alt menü' },
+      { id: 'menu', label: 'Menü', usage: 'Mobil menü açma' },
+      { id: 'close', label: 'Kapat', usage: 'Mobil menü kapatma' },
+      { id: 'check', label: 'Onay', usage: 'KVKK onay kutusu' },
+      { id: 'download', label: 'İndir', usage: 'Sonuç PDF indirme' },
+      { id: 'chevronRight', label: 'İleri', usage: 'Liste satır geçişi' },
+      { id: 'chevronLeft', label: 'Geri', usage: 'Önceki ekran dönüş' },
+      { id: 'chevronDown', label: 'Açılır Ok', usage: 'Menü ve seçim alanı' },
+      { id: 'image', label: 'Görsel', usage: 'Görsel yer tutucu' },
+      { id: 'signal', label: 'Sinyal', usage: 'Mobil durum çubuğu' },
+      { id: 'wifi', label: 'Wi-Fi', usage: 'Mobil durum çubuğu' },
+      { id: 'battery', label: 'Pil', usage: 'Mobil durum çubuğu' },
     ];
 
     const gridY = titleEnd + 32;
@@ -1272,13 +1272,12 @@ function buildStilRehberiDoc() {
             align: 'center',
           });
           cg.text('kod', {
-            text: ic.id,
+            text: ic.usage,
             x: cx + 8,
             y: cy + 68,
             w: cw - 16,
             size: 11,
             lineHeight: 14,
-            family: 'mono',
             color: COLORS.inkSecondary,
             align: 'center',
           });
@@ -1311,7 +1310,7 @@ function buildStilRehberiDoc() {
       x: M,
       y: startY,
       maxW: 760,
-      rightNote: 'Akıllı bileşen · katRozeti / kapiTabelasiBileseni',
+      rightNote: 'Smart Object · Kat rozeti ve kapı tabelası',
       containerRight: R,
     });
 
@@ -1524,7 +1523,7 @@ function buildStilRehberiDoc() {
       x: M,
       y: startY,
       maxW: 780,
-      rightNote: 'PSD guides ile birebir uyumlu ölçüler',
+      rightNote: 'PSD kılavuz çizgileriyle uyumlu ölçüler',
       containerRight: R,
     });
 

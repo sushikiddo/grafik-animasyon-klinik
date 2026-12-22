@@ -30,51 +30,55 @@ function drawKroki(g, { x, y, w, h, name = 'sematik_kroki' }) {
     k.group('kroki_yollar', (yl) => {
       const roadFill = COLORS.bg;
 
-      // Sol ve sag yan sokaklar
+      // Sol ve sag yan sokaklar (Arka Sokak ile Lara Caddesi arasinda biter; yazi alanlarina tasmez)
+      const sideTop = py(96);
+      const sideBot = py(298);
+      const sideH = sideBot - sideTop;
+
       yl.rect('yan_sokak_sol', {
         x: px(76),
-        y: y + 1,
+        y: sideTop,
         w: sw(36),
-        h: h - 2,
+        h: sideH,
         fill: roadFill,
       });
       yl.line('yan_sokak_sol_kenar_1', {
         x1: px(76) + 0.5,
-        y1: y + 1,
+        y1: sideTop,
         x2: px(76) + 0.5,
-        y2: y + h - 1,
+        y2: sideBot,
         stroke: COLORS.line,
         strokeWidth: 1,
       });
       yl.line('yan_sokak_sol_kenar_2', {
         x1: px(112) + 0.5,
-        y1: y + 1,
+        y1: sideTop,
         x2: px(112) + 0.5,
-        y2: y + h - 1,
+        y2: sideBot,
         stroke: COLORS.line,
         strokeWidth: 1,
       });
 
       yl.rect('yan_sokak_sag', {
         x: px(624),
-        y: y + 1,
+        y: sideTop,
         w: sw(36),
-        h: h - 2,
+        h: sideH,
         fill: roadFill,
       });
       yl.line('yan_sokak_sag_kenar_1', {
         x1: px(624) + 0.5,
-        y1: y + 1,
+        y1: sideTop,
         x2: px(624) + 0.5,
-        y2: y + h - 1,
+        y2: sideBot,
         stroke: COLORS.line,
         strokeWidth: 1,
       });
       yl.line('yan_sokak_sag_kenar_2', {
         x1: px(660) + 0.5,
-        y1: y + 1,
+        y1: sideTop,
         x2: px(660) + 0.5,
-        y2: y + h - 1,
+        y2: sideBot,
         stroke: COLORS.line,
         strokeWidth: 1,
       });

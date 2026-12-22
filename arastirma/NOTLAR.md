@@ -6,8 +6,8 @@
 ## Örnek siteler (ekran görüntüsü 1440x900, ilk ekran, 2026-12-22)
 | Site | Güçlü | Zayıf |
 |---|---|---|
-| acibadem.com.tr | Randevu ve tetkik sonucu ilk ekranda; tutarlı lacivert dil | Slogan somut bilgi vermiyor; Randevu Al iki kez yan yana bölgede tekrar ediyor |
-| memorial.com.tr | Arama kutusu belirgin; randevu ve e-sonuç hemen altında | Dört kartın renk ve görsel dili birbirinden farklı; aynı randevu düğmesi iki yerde |
+| acibadem.com.tr | Randevu ve tetkik sonucu ilk ekranda; tutarlı lacivert dil | Slogan somut bilgi vermiyor; ilk ekranda altı kısayol ve iki düğme aynı ağırlıkta, öncelik belirsiz |
+| memorial.com.tr | Arama kutusu belirgin; randevu ve e-sonuç hemen altında | Dört kartın renk ve görsel dili birbirinden farklı; sabit canlı destek ve randevu düğmeleri içeriğin üstüne biniyor |
 | medicalpark.com.tr | Telefon, arama ve randevu üst barda | İlk ekranı ödül duyurusu ve asistan penceresi kaplıyor; hastanın işi geri planda |
 
 Ortak boşluk: üçünün de ilk ekranında hastaya bina içinde nereye gideceğini anlatan bir şey yok. Bizim fikrimiz bu.

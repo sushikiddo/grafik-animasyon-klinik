@@ -13,6 +13,21 @@ const { BUTON_STIL, butonBileseni, katRozeti, logo, girdi } = require('../lib/bi
 
 const WEB_COMPS = ['01_varsayilan', '02_menu_acik', '03_buton_hover', '04_kat_2_secili'];
 
+// Photoshop'ta "enabled" yazilmayan kayit oncekinin degerini surdurur
+function gorunurluk(layer) {
+  let son;
+  return layer.comps.settings.map(({ enabled }) => (son = enabled ?? son));
+}
+
+// 4'un kati olmayan comp kaydi Photopea'da dosyanin acilmasini engeller
+function compKayitUzunluklari(buffer) {
+  const uzunluklar = [];
+  for (let i = buffer.indexOf('8BIMcmls'); i >= 0; i = buffer.indexOf('8BIMcmls', i + 1)) {
+    uzunluklar.push(buffer.readUInt32BE(i + 12));
+  }
+  return uzunluklar;
+}
+
 function fixture(width, height, { comps = false, editableText = false } = {}) {
   const doc = new DocBuilder(width, height, { background: '#ffffff' });
   doc.section('01_ust_bar', (g) => {
@@ -118,20 +133,30 @@ test('web ve mobil PSD yapilari, ortak Smart Object ve comp JPG gorunumleri', as
   const states = ['varsayilan_gorunum', 'acik_menu', 'buton_hover', 'kat_iki_secili'];
   const recorded = webPsd.imageResources.layerComps;
   assert.deepEqual(recorded.list.map(({ name }) => name), WEB_COMPS);
-  assert.equal(recorded.lastApplied, recorded.list[0].id);
   assert.ok(recorded.list.every(({ capturedInfo }) => capturedInfo === LayerCompCapturedInfo.Visibility));
   const homeLayers = layers(home.children);
   states.forEach((name, i) => {
     const state = homeLayers.find((layer) => layer.name === name);
     assert.equal(state.hidden, i !== 0);
-    assert.deepEqual(state.comps.settings, recorded.list.map(({ id }, j) => ({
-      compList: [id],
-      enabled: i === j,
-    })));
+    assert.deepEqual(gorunurluk(state), [...recorded.list.map((_, j) => i === j), i === 0]);
   });
   const alwaysHidden = homeLayers.find(({ name }) => name === 'her_zaman_gizli');
   assert.equal(alwaysHidden.hidden, true);
-  assert.equal(alwaysHidden.comps, undefined);
+  assert.deepEqual(gorunurluk(alwaysHidden), Array(recorded.list.length + 1).fill(false));
+
+  // Comp gecisi icin her katmanda benzersiz kimlik ve tam kayit gerekir (Photoshop duzeni)
+  const hepsi = layers(webPsd.children);
+  assert.equal(new Set(hepsi.map(({ id }) => id)).size, hepsi.length);
+  for (const layer of hepsi) {
+    assert.ok(layer.id > 0, layer.name);
+    assert.ok(gorunurluk(layer).every((value) => typeof value === 'boolean'), layer.name);
+    assert.deepEqual(layer.comps.settings.map(({ compList }) => compList), [...recorded.list.map(({ id }) => [id]), [0]], layer.name);
+  }
+
+  const uzunluklar = compKayitUzunluklari(fs.readFileSync(webPath));
+  // Grup sonu ayraclari da kayit tasir; yoksa Photopea'da comp gecisi calismaz
+  assert.equal(uzunluklar.length, hepsi.length + hepsi.filter(({ children }) => children).length);
+  assert.ok(uzunluklar.every((uzunluk) => uzunluk % 4 === 0), uzunluklar.join());
 
   const secondLayers = layers(second.children);
   const movedText = secondLayers.find(({ name }) => name === 'baslik');

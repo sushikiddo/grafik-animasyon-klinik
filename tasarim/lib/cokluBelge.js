@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createCanvas } = require('@napi-rs/canvas');
-const { writePsdBuffer, LayerCompCapturedInfo } = require('ag-psd');
+const { writePsdBuffer, LayerCompCapturedInfo, SectionDividerType } = require('ag-psd');
 const { assertAsciiName, drawTree } = require('./doc');
 
 const ARTBOARD_GAP = 100;
@@ -71,13 +71,65 @@ function writeOutput(filePath, data) {
   fs.writeFileSync(filePath, data);
 }
 
+// Photoshop bu kaydin uzunlugunu 4 bayta tamamlar, ag-psd 2 bayta; 4'un kati olmayan kayit Photopea'da
+// dosyanin acilmasini engeller. Kayit uzunlugu (origFXRefPoint ile) 147 + 49 * kayit + 13 * yazilan
+// "enabled" bayttir. "enabled" yazilmayan kayit oncekinin degerini surdurdugu icin, ilk kayit ve
+// degisimler disindakilerden uzunlugu tutturacak kadari yazilir.
+function yazilacakGorunurlukler(durum) {
+  const zorunlu = durum.map((deger, index) => index === 0 || deger !== durum[index - 1]);
+  const istegeBagli = durum.map((_, index) => index).filter((index) => !zorunlu[index]);
+  for (let ek = 0; ek <= istegeBagli.length; ek++) {
+    const uzunluk = 147 + 49 * durum.length + 13 * (durum.length - istegeBagli.length + ek);
+    if ((uzunluk + (uzunluk % 2)) % 4 === 0) {
+      const secilen = new Set(istegeBagli.slice(0, ek));
+      return zorunlu.map((yaz, index) => yaz || secilen.has(index));
+    }
+  }
+  throw new Error('Comp kaydi 4 bayta hizalanamiyor.');
+}
+
+// durum: her comp icin, sonda da 0 numarali "son belge durumu" icin gorunurluk
+function compKaydi(durum, compList) {
+  const yazilan = yazilacakGorunurlukler(durum);
+  return {
+    originalEffectsReferencePoint: { x: 0, y: 0 },
+    settings: [...compList.map(({ id }) => id), 0].map((compId, index) => ({
+      ...(yazilan[index] && { enabled: durum[index] }),
+      compList: [compId],
+    })),
+  };
+}
+
+// Photoshop kimlik ve comp kaydini grup sonu ayraclari dahil her katmanda tutar. ag-psd ayraclari
+// kayitsiz yazar ve Photopea'da comp gecisi orada durur; bu yuzden agaci, dosyadaki sirali haline
+// (ayrac, icerik, grup) burada aciyoruz.
+function compKayitliKatmanlar(artboards, compList) {
+  let sonKimlik = 1;
+  const ac = (layers) => layers.flatMap(({ children, opened, comps, ...layer }) => {
+    const durum = compList.map(({ id }) => (comps
+      ? comps.settings.find((item) => item.compList.includes(id)).enabled
+      : !layer.hidden));
+    const kayitli = { ...layer, id: ++sonKimlik, comps: compKaydi([...durum, !layer.hidden], compList) };
+    if (!children) return [kayitli];
+    const ayrac = {
+      name: '</Layer group>',
+      id: ++sonKimlik,
+      comps: compKaydi(Array(compList.length + 1).fill(true), compList),
+      sectionDivider: { type: SectionDividerType.BoundingSectionDivider },
+    };
+    const type = opened === false ? SectionDividerType.ClosedFolder : SectionDividerType.OpenFolder;
+    return [ayrac, ...ac(children), { ...kayitli, blendMode: 'normal', sectionDivider: { type, key: 'pass', subType: 0 } }];
+  });
+  return ac(artboards);
+}
+
 class CokluBelge {
   constructor({ guides, comps = [] }) {
     if (!Object.hasOwn(GUIDE_LAYOUTS, guides)) throw new Error(`Gecersiz kilavuz turu: "${guides}"`);
     this.guideLayout = GUIDE_LAYOUTS[guides];
     this.compList = comps.map((name, index) => {
       assertAsciiName(name);
-      return { name, id: index + 1, capturedInfo: LayerCompCapturedInfo.Visibility };
+      return { name, id: 3126102 + index * 16807, capturedInfo: LayerCompCapturedInfo.Visibility };
     });
     if (new Set(comps).size !== comps.length) throw new Error('Comp adlari benzersiz olmalidir.');
     this.boards = new Map();
@@ -121,7 +173,11 @@ class CokluBelge {
         opened: true,
         blendMode: 'pass through',
         artboard: { rect, guideIndices },
-        children: psd.children.map((child) => shiftLayer(child, x, this.compList)),
+        // bolum gruplari kapali gelir: katman panelinde once sayfa yapisi okunur
+        children: psd.children.map((child) => {
+          const layer = shiftLayer(child, x, this.compList);
+          return layer.children ? { ...layer, opened: false } : layer;
+        }),
       });
       x = rect.right + ARTBOARD_GAP;
       height = Math.max(height, psd.height);
@@ -144,18 +200,19 @@ class CokluBelge {
         jpgs.set(compJpgler[name], preview.toBuffer('image/jpeg', 92));
       }
     }
+    const sirali = artboards.toReversed();
     const psd = {
       width,
       height,
       canvas,
-      children: artboards.reverse(),
+      children: this.compList.length > 0 ? compKayitliKatmanlar(sirali, this.compList) : sirali,
       artboards: { count: artboards.length },
       linkedFiles: [...linkedFiles.values()],
       imageResources: {
         ...imageResources,
         gridAndGuidesInformation: { guides },
         ...(this.compList.length > 0 && {
-          layerComps: { list: this.compList, lastApplied: firstComp },
+          layerComps: { list: this.compList },
         }),
       },
     };

@@ -84,7 +84,14 @@ const CLINIC = {
   email: 'bilgi@akilliklinik.example',
   address: 'Şirinyalı Mah. Lara Cad. No: 142, Muratpaşa / Antalya',
   addressShort: 'Lara Cad. No: 142, Muratpaşa / Antalya',
-  todayLabel: '17 Aralık Çarşamba',
+  todayLabel: '30 Aralık Çarşamba',
+  todayShort: '30 ARALIK',
+  todayNumeric: '30.12.2026',
+  sampleDate: '28.12.2026',
+  sampleTime: '28.12.2026 09:12',
+  approvalTime: '28.12.2026 14:40',
+  transitBusNote: 'Otobüs: Lara Cad. üzerindeki durakta inin; ana giriş cadde tarafındadır.',
+  insuranceNote: 'SGK ve anlaşmalı özel sigortalar; poliçenizi danışmaya sorun.',
   emergencyNote: "Acil durumda 112'yi arayın; kliniğimizde acil servis yoktur.",
 };
 
@@ -175,7 +182,24 @@ const SPACE = {
   mobileHeight: 844,
   mobileMargin: 20,
   mobileContent: 350,
+  mobileCols: 4,
+  mobileGutter: 16,
 };
+
+// 12 kolonlu web izgarasi icin piksel hizalama yardimcilari (1-tabanli kolon no)
+const WEB_COL_W = (SPACE.webContainer - SPACE.webGutter * (SPACE.webCols - 1)) / SPACE.webCols;
+
+function webColX(col) {
+  return Math.round(SPACE.webMargin + (col - 1) * (WEB_COL_W + SPACE.webGutter));
+}
+
+function webColEnd(col) {
+  return Math.round(SPACE.webMargin + col * WEB_COL_W + (col - 1) * SPACE.webGutter);
+}
+
+function webSpanW(startCol, span) {
+  return webColEnd(startCol + span - 1) - webColX(startCol);
+}
 
 function hexToRgb(hex) {
   if (typeof hex !== 'string') {
@@ -219,6 +243,9 @@ module.exports = {
   FONT_SPECS,
   RADIUS,
   SPACE,
+  webColX,
+  webColEnd,
+  webSpanW,
   hexToRgb,
   rgba,
 };

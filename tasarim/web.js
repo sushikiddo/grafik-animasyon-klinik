@@ -1,39 +1,24 @@
 'use strict';
 
-const { COLORS, FLOORS, CLINIC, RADIUS, SPACE } = require('./lib/tokens');
+const { COLORS, FLOORS, CLINIC, RADIUS, SPACE, webColX, webSpanW } = require('./lib/tokens');
 const { DocBuilder } = require('./lib/doc');
 const { place3dRender } = require('./lib/assets3d');
+const { butonBileseni, katRozeti, logo } = require('./lib/bilesenler');
+const { drawKapiTabelasi } = require('./lib/kapiTabelasi');
+const { drawKroki } = require('./lib/kroki');
+
+const WEB_COMPS = ['01_varsayilan', '02_menu_acik', '03_buton_hover', '04_kat_2_secili'];
 
 // ---------------------------------------------------------------------------
-// Ortak kucuk yardimcilar (yonlendirme tabelasi + klinik belge dili)
+// Ortak yardimcilar (uc web sayfasinda paylasilir)
 // ---------------------------------------------------------------------------
 
-function drawFloorBadge(g, name, { code, x, y, w = 30, h = 24, fontSize = 11.5 }) {
-  const floor = FLOORS[code] || FLOORS.Z;
-  g.group(name, (b) => {
-    b.rect('kutu', {
-      x,
-      y,
-      w,
-      h,
-      r: RADIUS.paper,
-      fill: floor.color,
-    });
-    b.text('kod', {
-      text: floor.code,
-      x,
-      y,
-      w,
-      h,
-      size: fontSize,
-      lineHeight: fontSize + 2,
-      weight: 'bold',
-      family: 'mono',
-      color: floor.textColor,
-      align: 'center',
-      valign: 'middle',
-    });
-  }, { opened: false });
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function placeFloorBadge(g, name, { code, x, y, w = 30, h = 24 }) {
+  g.akilli(name, katRozeti({ kat: code, w, h }), { x, y });
 }
 
 // Tabela gibi bolum basligi: solda siyah kare icinde sira kodu + Bahnschrift baslik
@@ -94,17 +79,59 @@ function drawSectionTitle(g, { code, title, x, y, maxW = 900, rightNote = null, 
   return y + box;
 }
 
-// 3D kat plani ustunde duz, golgesiz tabela etiketi (suzulme karti degil, 1 px cizgi)
+// Ekmek kirintisi (ic sayfalarin ustunde tek satir yol gostergesi)
+function drawBreadcrumb(g, items, { x, y }) {
+  let bx = x;
+  const h = 20;
+  g.group('ekmek_kirintisi', (bc) => {
+    items.forEach((item, idx) => {
+      const isLast = idx === items.length - 1;
+      const weight = isLast ? 'semibold' : 'regular';
+      const m = bc.measureText({ text: item.label, size: 12.5, lineHeight: 16, weight });
+      bc.text(`adim_${item.slug}`, {
+        text: item.label,
+        x: bx,
+        y,
+        h,
+        size: 12.5,
+        lineHeight: 16,
+        weight,
+        color: isLast ? COLORS.ink : COLORS.inkSecondary,
+        valign: 'middle',
+      });
+      bx += Math.ceil(m.width);
+      if (!isLast) {
+        bc.text(`ayirici_${idx}`, {
+          text: '/',
+          x: bx + 8,
+          y,
+          w: 10,
+          h,
+          size: 12,
+          lineHeight: 16,
+          family: 'mono',
+          color: COLORS.inkSubtle,
+          align: 'center',
+          valign: 'middle',
+        });
+        bx += 26;
+      }
+    });
+  }, { opened: false });
+  return y + h;
+}
+
+// 3D kat plani ustunde duz, golgesiz tabela etiketi (1 px cizgi, ortak kat rozeti)
 function drawFlatPinTag(g, name, { text, x, y, badgeCode = null, mono = false }) {
   const fontSize = mono ? 11 : 11.5;
   const family = mono ? 'mono' : 'sans';
   const weight = mono ? 'bold' : 'semibold';
   const m = g.measureText({ text, size: fontSize, lineHeight: 15, weight, family });
   const padX = 8;
-  const badgeW = badgeCode ? 24 : 0;
+  const badgeW = badgeCode ? 30 : 0;
   const badgeGap = badgeCode ? 6 : 0;
   const w = Math.ceil(m.width + padX * 2 + badgeW + badgeGap);
-  const h = 26;
+  const h = badgeCode ? 30 : 26;
 
   g.group(name, (t) => {
     t.rect('zemin', {
@@ -118,18 +145,15 @@ function drawFlatPinTag(g, name, { text, x, y, badgeCode = null, mono = false })
       strokeWidth: 1,
     });
     if (badgeCode) {
-      drawFloorBadge(t, 'rozet', {
+      placeFloorBadge(t, 'rozet', {
         code: badgeCode,
         x: x + 4,
-        y: y + 4,
-        w: 22,
-        h: 18,
-        fontSize: 9.5,
+        y: y + 3,
       });
     }
     t.text('yazi', {
       text,
-      x: x + (badgeCode ? 4 + 22 + badgeGap : padX),
+      x: x + (badgeCode ? 4 + 30 + badgeGap : padX),
       y,
       h,
       size: fontSize,
@@ -144,28 +168,45 @@ function drawFlatPinTag(g, name, { text, x, y, badgeCode = null, mono = false })
   return { x, y, w, h };
 }
 
-function clamp(val, min, max) {
-  return Math.max(min, Math.min(max, val));
+// Tek kirmizi uyari notu (#B3261E yalniz 112 notunda)
+function drawEmergencyNote(g, { x, y, w, text = CLINIC.emergencyNote, groupName = 'acil_durum_notu' }) {
+  const m = g.measureText({ text, w: w - 16, size: 13.5, lineHeight: 19, weight: 'semibold' });
+  const h = Math.max(36, m.height + 8);
+  g.group(groupName, (em) => {
+    em.rect('sol_serit', {
+      x,
+      y,
+      w: 3,
+      h,
+      fill: COLORS.emergency,
+    });
+    em.text('metin', {
+      text,
+      x: x + 14,
+      y,
+      w: w - 14,
+      h,
+      size: 13.5,
+      lineHeight: 19,
+      weight: 'semibold',
+      color: COLORS.emergency,
+      valign: 'middle',
+    });
+  }, { layerColor: 'red' });
+  return y + h;
 }
 
 // ---------------------------------------------------------------------------
-// Ana web sayfasi (1440 px, yukseklik icerige gore hesaplanir)
+// Ortak ust bar (tum web sayfalarinda tek fonksiyon)
 // ---------------------------------------------------------------------------
 
-function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
-  const W = SPACE.webWidth;      // 1440
-  const M = SPACE.webMargin;     // 80
-  const CW = SPACE.webContainer; // 1280
-  const R = M + CW;              // 1360
-
-  // Yukseklik tum bolumler eklendikten sonra cursorY ile guncellenir
-  const doc = new DocBuilder(W, 4200, { background: COLORS.bg });
-  let cursorY = 0;
-
-  // =========================================================================
-  // 01. UST BAR
-  // =========================================================================
+function addWebHeader(doc, { activeNav = null, withComps = false } = {}) {
+  const W = SPACE.webWidth;
+  const M = SPACE.webMargin;
+  const CW = SPACE.webContainer;
+  const R = M + CW;
   const headerH = 80;
+
   doc.section('01_ust_bar', (g) => {
     g.rect('arkaplan', { x: 0, y: 0, w: W, h: headerH, fill: COLORS.bg });
     g.line('alt_cizgi', {
@@ -177,14 +218,14 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       strokeWidth: 1,
     });
 
-    // Sol: tabela logo isareti + klinik adi
+    // Sol: ortak akilli logo isareti + klinik adi
     g.group('logo', (l) => {
-      l.logoMark('logo_isareti', { x: M, y: 23, size: 34 });
+      l.akilli('logo_isareti', logo({ size: 36, ters: false }), { x: M, y: 22 });
       l.text('logo_yazisi', {
         text: CLINIC.name,
-        x: M + 44,
-        y: 23,
-        h: 34,
+        x: M + 46,
+        y: 22,
+        h: 36,
         size: 19,
         lineHeight: 22,
         weight: 'bold',
@@ -195,8 +236,8 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       });
     });
 
-    // Sag: telefon + siyah Randevu Al dugmesi
-    const btnW = 126;
+    // Sag: telefon + akilli Randevu Al dugmesi
+    const btnW = 136;
     const btnH = 40;
     const btnX = R - btnW;
     const btnY = (headerH - btnH) / 2;
@@ -227,45 +268,45 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         color: COLORS.ink,
         valign: 'middle',
       });
-      s.button('randevu_al', {
-        x: btnX,
-        y: btnY,
+      s.akilli('buton_ust_randevu_al', butonBileseni({
+        tur: 'birincil',
+        durum: 'normal',
+        etiket: 'Randevu Al',
         w: btnW,
         h: btnH,
-        label: 'Randevu Al',
-        fill: COLORS.ink,
-        textColor: COLORS.paper,
         fontSize: 13.5,
-        weight: 'semibold',
-        r: RADIUS.btn,
-      });
+      }), { x: btnX, y: btnY });
     });
 
     // Orta: menu (logo ve telefon arasina ortalanir)
     const navItems = [
-      { slug: 'bolumler', label: 'Bölümler' },
-      { slug: 'hekimler', label: 'Hekimler' },
-      { slug: 'yol_bulma', label: 'Binada Yol Bulma' },
-      { slug: 'sonuc_sorgula', label: 'Sonuç Sorgula' },
-      { slug: 'iletisim', label: 'İletişim' },
+      { slug: 'bolumler', label: 'Bölümler', hasDropdown: true },
+      { slug: 'hekimler', label: 'Hekimler', hasDropdown: false },
+      { slug: 'yol_bulma', label: 'Binada Yol Bulma', hasDropdown: false },
+      { slug: 'sonuc_sorgula', label: 'Sonuç Sorgula', hasDropdown: false },
+      { slug: 'iletisim', label: 'İletişim', hasDropdown: false },
     ];
     const navGap = 28;
-    const navWidths = navItems.map((it) => g.measureText({
-      text: it.label,
-      size: 13.5,
-      lineHeight: 18,
-      weight: 'semibold',
-    }).width);
+    const navWidths = navItems.map((it) => {
+      const tw = g.measureText({ text: it.label, size: 13.5, lineHeight: 18, weight: 'semibold' }).width;
+      return Math.ceil(tw + (it.hasDropdown ? 16 : 0));
+    });
     const totalNavW = navWidths.reduce((a, b) => a + b, 0) + navGap * (navItems.length - 1);
     const freeLeft = M + 185;
     const freeRight = phoneIconX - 24;
     let nx = Math.round(freeLeft + (freeRight - freeLeft - totalNavW) / 2);
 
+    let bolumlerPos = null;
     g.group('menu', (m) => {
       navItems.forEach((it, i) => {
+        const itemX = nx;
+        const itemW = navWidths[i];
+        if (it.slug === 'bolumler') {
+          bolumlerPos = { x: itemX, w: itemW };
+        }
         m.text(`menu_${it.slug}`, {
           text: it.label,
-          x: nx,
+          x: itemX,
           y: 0,
           h: headerH,
           size: 13.5,
@@ -274,23 +315,354 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
           color: COLORS.ink,
           valign: 'middle',
         });
-        nx += navWidths[i] + navGap;
+        if (it.hasDropdown) {
+          m.icon(`ikon_ok_${it.slug}`, {
+            icon: 'chevronDown',
+            x: itemX + itemW - 12,
+            y: (headerH - 12) / 2 + 1,
+            size: 12,
+            color: COLORS.inkSecondary,
+            strokeWidth: 1.6,
+          });
+        }
+        if (activeNav === it.slug) {
+          m.rect(`menu_${it.slug}_aktif_cizgi`, {
+            x: itemX,
+            y: headerH - 2,
+            w: itemW,
+            h: 2,
+            fill: COLORS.ink,
+          });
+        }
+        nx += itemW + navGap;
       });
     });
+
+    // Ana sayfa 02_menu_acik comp'u: Bolumler acilir menusu (ust barin ust katmaninda, hero ustune cizilir)
+    if (withComps && bolumlerPos) {
+      g.group('bolumler_acilir_menu', (dd) => {
+        // Bolumler ogesi altinda aktif cizgi
+        dd.rect('menu_bolumler_aktif', {
+          x: bolumlerPos.x,
+          y: headerH - 2,
+          w: bolumlerPos.w,
+          h: 2,
+          fill: COLORS.ink,
+        });
+
+        const dropY = headerH;
+        const dropH = 236;
+        dd.rect('panel_zemini', {
+          x: M,
+          y: dropY,
+          w: CW,
+          h: dropH,
+          r: [0, 0, RADIUS.paper, RADIUS.paper],
+          fill: COLORS.paper,
+          stroke: COLORS.lineDark,
+          strokeWidth: 1,
+        });
+
+        const menuFloors = [
+          {
+            code: 'Z',
+            colStart: 1,
+            items: [
+              { slug: 'danisma', name: 'Danışma ve Kayıt', room: 'Z01' },
+              { slug: 'laboratuvar', name: 'Laboratuvar / Kan Alma', room: 'Z04' },
+              { slug: 'bekleme', name: 'Bekleme Salonu', room: 'Z' },
+            ],
+          },
+          {
+            code: 'K1',
+            colStart: 4,
+            items: [
+              { slug: 'dahiliye', name: 'Dahiliye', room: '101–103' },
+              { slug: 'kadin_hastaliklari', name: 'Kadın Hastalıkları', room: '106' },
+              { slug: 'goz', name: 'Göz Hastalıkları', room: '108' },
+            ],
+          },
+          {
+            code: 'K2',
+            colStart: 7,
+            items: [
+              { slug: 'kardiyoloji', name: 'Kardiyoloji', room: '204–205', highlight: true },
+              { slug: 'cocuk_sagligi', name: 'Çocuk Sağlığı', room: '208–209' },
+              { slug: 'dermatoloji', name: 'Dermatoloji', room: '211' },
+            ],
+          },
+          {
+            code: 'K3',
+            colStart: 10,
+            items: [
+              { slug: 'goruntuleme', name: 'Görüntüleme · Röntgen', room: '301–303' },
+              { slug: 'fizik_tedavi', name: 'Fizik Tedavi', room: '306' },
+            ],
+          },
+        ];
+
+        menuFloors.forEach((mf, idx) => {
+          const floor = FLOORS[mf.code];
+          const colX = webColX(mf.colStart);
+          const colW = webSpanW(mf.colStart, 3);
+          const padLeft = idx === 0 ? 24 : 12;
+          const padRight = idx === menuFloors.length - 1 ? 24 : 12;
+          const innerX = colX + padLeft;
+          const innerW = colW - padLeft - padRight;
+
+          dd.group(`menu_kat_${mf.code}`, (fg) => {
+            if (idx > 0) {
+              fg.line('sol_ayirici', {
+                x1: colX - 12,
+                y1: dropY + 18,
+                x2: colX - 12,
+                y2: dropY + dropH - 46,
+                stroke: COLORS.line,
+                strokeWidth: 1,
+              });
+            }
+            fg.rect('kat_seridi', {
+              x: innerX,
+              y: dropY + 18,
+              w: innerW,
+              h: 3,
+              fill: floor.color,
+            });
+            placeFloorBadge(fg, 'kat_rozeti', {
+              code: mf.code,
+              x: innerX,
+              y: dropY + 30,
+            });
+            fg.text('kat_adi', {
+              text: floor.label,
+              x: innerX + 38,
+              y: dropY + 30,
+              w: innerW - 38,
+              h: 24,
+              size: 14,
+              lineHeight: 18,
+              weight: 'bold',
+              family: 'display',
+              color: COLORS.ink,
+              valign: 'middle',
+            });
+
+            mf.items.forEach((item, j) => {
+              const iy = dropY + 68 + j * 36;
+              if (item.highlight) {
+                fg.rect(`vurgu_${item.slug}`, {
+                  x: innerX - 6,
+                  y: iy + 2,
+                  w: innerW + 12,
+                  h: 32,
+                  r: RADIUS.paper,
+                  fill: COLORS.paperAlt,
+                });
+              }
+              fg.text(`bolum_${item.slug}`, {
+                text: item.name,
+                x: innerX,
+                y: iy,
+                w: innerW - 64,
+                h: 36,
+                size: 13.5,
+                lineHeight: 18,
+                weight: item.highlight ? 'bold' : 'semibold',
+                color: COLORS.ink,
+                valign: 'middle',
+              });
+              fg.text(`oda_${item.slug}`, {
+                text: item.room,
+                x: innerX + innerW - 64,
+                y: iy,
+                w: 64,
+                h: 36,
+                size: 11.5,
+                lineHeight: 16,
+                family: 'mono',
+                color: COLORS.inkSecondary,
+                align: 'right',
+                valign: 'middle',
+              });
+            });
+          }, { opened: false });
+        });
+
+        // Acilir menu alt bilgi seridi
+        const footY = dropY + dropH - 42;
+        dd.line('alt_ayirici', {
+          x1: M + 24,
+          y1: footY + 0.5,
+          x2: R - 24,
+          y2: footY + 0.5,
+          stroke: COLORS.lineStrong,
+          strokeWidth: 1,
+        });
+        dd.text('tum_bolumler_link', {
+          text: 'Tüm bölümler ve bugünkü saatler →',
+          x: M + 24,
+          y: footY,
+          w: 360,
+          h: 42,
+          size: 13,
+          lineHeight: 18,
+          weight: 'semibold',
+          color: COLORS.ink,
+          valign: 'middle',
+        });
+        dd.text('asansor_notu', {
+          text: 'Asansör ve merdiven her katta kuzey-batı köşededir.',
+          x: R - 440,
+          y: footY,
+          w: 416,
+          h: 42,
+          size: 12,
+          lineHeight: 16,
+          color: COLORS.inkSecondary,
+          align: 'right',
+          valign: 'middle',
+        });
+      }, { hidden: true, comps: ['02_menu_acik'] });
+    }
   }, { layerColor: 'gray' });
-  cursorY = headerH;
+
+  return headerH;
+}
+
+// ---------------------------------------------------------------------------
+// Ortak alt bilgi (tum web sayfalarinda tek fonksiyon)
+// ---------------------------------------------------------------------------
+
+function addWebFooter(doc, startY, sectionName = '09_alt_bilgi') {
+  const W = SPACE.webWidth;
+  const M = SPACE.webMargin;
+  const R = M + SPACE.webContainer;
+  const footerH = 264;
+
+  doc.section(sectionName, (g) => {
+    const fy = startY;
+    g.rect('arkaplan', { x: 0, y: fy, w: W, h: footerH, fill: COLORS.ink });
+
+    // Sol marka ve adres (Kolon 1-4)
+    g.akilli('logo_alt_isaret', logo({ size: 30, ters: true }), { x: webColX(1), y: fy + 48 });
+    g.text('logo_yazisi', {
+      text: CLINIC.name,
+      x: webColX(1) + 40,
+      y: fy + 48,
+      h: 30,
+      size: 17.5,
+      lineHeight: 20,
+      weight: 'bold',
+      family: 'display',
+      color: COLORS.inkOnDark,
+      valign: 'middle',
+    });
+    g.text('alt_adres', {
+      text: `${CLINIC.address}\n${CLINIC.phone}`,
+      x: webColX(1),
+      y: fy + 92,
+      w: webSpanW(1, 4),
+      size: 12.5,
+      lineHeight: 20,
+      color: COLORS.inkOnDarkMuted,
+    });
+
+    // 3 sade baglanti sutunu (12 kolon izgarasina oturur)
+    const linkCols = [
+      { slug: 'klinik', title: 'KLİNİK', x: webColX(6), w: webSpanW(6, 2), items: ['Bölümler', 'Hekimler', 'Binada Yol Bulma', 'Çalışma Saatleri'] },
+      { slug: 'islemler', title: 'HASTA İŞLEMLERİ', x: webColX(8), w: webSpanW(8, 2), items: ['Randevu Al', 'Sonuç Sorgula', 'Mobil Uygulama', 'Anlaşmalı Sigortalar'] },
+      { slug: 'yasal', title: 'BİLGİ VE YASAL', x: webColX(10), w: webSpanW(10, 3), items: ['KVKK Aydınlatma Metni', 'Hasta Hakları', 'Çerez Politikası', 'İletişim'] },
+    ];
+    linkCols.forEach((col) => {
+      g.group(`sutun_${col.slug}`, (cg) => {
+        cg.text('baslik', {
+          text: col.title,
+          x: col.x,
+          y: fy + 48,
+          w: col.w,
+          size: 10.5,
+          lineHeight: 14,
+          weight: 'bold',
+          family: 'mono',
+          tracking: 40,
+          color: COLORS.inkOnDark,
+        });
+        col.items.forEach((item, i) => {
+          cg.text(`link_${i}`, {
+            text: item,
+            x: col.x,
+            y: fy + 76 + i * 24,
+            w: col.w,
+            size: 13,
+            lineHeight: 18,
+            color: COLORS.inkOnDarkMuted,
+          });
+        });
+      }, { opened: false });
+    });
+
+    // Alt cizgi ve telif / KVKK
+    g.line('alt_cizgi', {
+      x1: M,
+      y1: fy + 204.5,
+      x2: R,
+      y2: fy + 204.5,
+      stroke: COLORS.lineOnDark,
+      strokeWidth: 1,
+    });
+    g.text('telif', {
+      text: '© 2026 Akıllı Klinik · Muratpaşa / Antalya',
+      x: M,
+      y: fy + 220,
+      w: webSpanW(1, 5),
+      size: 12,
+      lineHeight: 18,
+      color: COLORS.inkOnDarkMuted,
+    });
+    g.text('okul_notu', {
+      text: 'KVKK Aydınlatma Metni · Okul projesi için örnek veriler içerir.',
+      x: webColX(7),
+      y: fy + 220,
+      w: webSpanW(7, 6),
+      size: 12,
+      lineHeight: 18,
+      color: COLORS.inkOnDarkMuted,
+      align: 'right',
+    });
+  }, { layerColor: 'gray' });
+
+  return startY + footerH;
+}
+
+// ---------------------------------------------------------------------------
+// Ana web sayfasi (1440 px, 12 kolon izgara, 4 Layer Comp)
+// ---------------------------------------------------------------------------
+
+function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
+  const W = SPACE.webWidth;      // 1440
+  const M = SPACE.webMargin;     // 80
+  const CW = SPACE.webContainer; // 1280
+  const R = M + CW;              // 1360
+
+  const doc = new DocBuilder(W, 4200, { background: COLORS.bg });
+  let cursorY = 0;
 
   // =========================================================================
-  // 02. GIRIS (HERO + 3D BINA KESITI)
+  // 01. UST BAR (02_menu_acik comp grubu icerir)
+  // =========================================================================
+  cursorY = addWebHeader(doc, { withComps: true });
+
+  // =========================================================================
+  // 02. GIRIS (HERO + 3D BINA KESITI — Kolon 1-5 / 6-10 / 11-12)
   // =========================================================================
   let heroBottom = cursorY + 640;
   doc.section('02_giris', (g) => {
     const topY = cursorY;
-    const leftW = 492;
+    const leftW = webSpanW(1, 5); // 519
 
-    // Sol kolon: buyuk Bahnschrift baslik (ustunde etiket hapi yok)
+    // Sol kolon: buyuk Bahnschrift baslik
     const h1 = g.text('ana_baslik', {
-      text: "9 bölüm, 4 kat, tek bina.\nRandevunuzu alın, hangi odaya gideceğinizi bilin.",
+      text: '9 bölüm, 4 kat, tek bina.\nRandevunuzu alın, hangi odaya gideceğinizi bilin.',
       x: M,
       y: topY + 68,
       w: leftW,
@@ -306,46 +678,51 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       text: 'Hangi bölümün hangi katta olduğunu, asansörden muayene odasına giden yolu ve tahlil sonuçlarınızı kliniğe gelmeden önce görün.',
       x: M,
       y: h1.bottom + 22,
-      w: 446,
+      w: 460,
       size: 15.5,
       lineHeight: 24,
       color: COLORS.inkSecondary,
     });
 
     const btnY = desc.bottom + 32;
-    g.button('giris_randevu_al', {
-      x: M,
-      y: btnY,
+    // Birincil CTA: normal ve hover durumlari Layer Comp ile ayrilir
+    g.group('giris_buton_randevu_normal', (bg) => {
+      bg.akilli('buton_giris_randevu_al', butonBileseni({
+        tur: 'birincil',
+        durum: 'normal',
+        etiket: 'Randevu Al',
+        w: 162,
+        h: 48,
+        fontSize: 14,
+      }), { x: M, y: btnY });
+    }, { comps: ['01_varsayilan', '02_menu_acik', '04_kat_2_secili'] });
+
+    g.group('giris_buton_randevu_hover', (bg) => {
+      bg.akilli('buton_giris_randevu_al_hover', butonBileseni({
+        tur: 'birincil',
+        durum: 'hover',
+        etiket: 'Randevu Al',
+        w: 162,
+        h: 48,
+        fontSize: 14,
+      }), { x: M, y: btnY });
+    }, { hidden: true, comps: ['03_buton_hover'] });
+
+    g.akilli('buton_giris_sonuc_sorgula', butonBileseni({
+      tur: 'ikincil',
+      durum: 'normal',
+      etiket: 'Sonuç Sorgula',
       w: 162,
       h: 48,
-      label: 'Randevu Al',
-      fill: COLORS.ink,
-      textColor: COLORS.paper,
-      fontSize: 14.5,
-      weight: 'semibold',
-      r: RADIUS.btn,
-    });
-    g.button('giris_sonuc_sorgula', {
-      x: M + 174,
-      y: btnY,
-      w: 162,
-      h: 48,
-      label: 'Sonuç Sorgula',
-      fill: COLORS.bg,
-      stroke: COLORS.ink,
-      strokeWidth: 1.5,
-      textColor: COLORS.ink,
-      fontSize: 14.5,
-      weight: 'semibold',
-      r: RADIUS.btn,
-    });
+      fontSize: 14,
+    }), { x: M + 174, y: btnY });
 
     // Alt somut ozet satirlari (kart degil, ince cizgili bilgi seridi)
     const metaY = Math.max(btnY + 48 + 44, topY + 516);
     g.line('ozet_ust_cizgi', {
       x1: M,
       y1: metaY + 0.5,
-      x2: M + 468,
+      x2: M + leftW,
       y2: metaY + 0.5,
       stroke: COLORS.lineStrong,
       strokeWidth: 1,
@@ -374,7 +751,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         text: f.val,
         x: M + 96,
         y: fy,
-        w: 372,
+        w: leftW - 96,
         size: 13,
         lineHeight: 16,
         color: COLORS.ink,
@@ -383,11 +760,11 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
 
     const leftEnd = metaY + 14 + facts.length * 26 + 44;
 
-    // Sag kolon: 3D bina kesiti + sagda sabit dikey rayda kat etiketleri ve leader cizgileri
+    // Orta kolon (Kolon 6-10): 3D bina kesiti
     const modelBox = {
-      x: 598,
+      x: webColX(6),
       y: topY + 34,
-      w: 528,
+      w: webSpanW(6, 5), // 520
       h: 510,
     };
     const render = place3dRender(g, assets3d, 'bina-kesit', {
@@ -395,8 +772,9 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       layerName: '3d_bina_kesit',
     });
 
-    const railX = 1152;
-    const railW = R - railX; // 208
+    // Sag kolon (Kolon 11-12): sabit dikey rayda kat etiketleri ve leader cizgileri
+    const railX = webColX(11);
+    const railW = webSpanW(11, 2); // 193
     const floorOrder = ['K3', 'K2', 'K1', 'Z'];
     const slotTop = topY + 96;
     const slotStep = 104;
@@ -405,13 +783,12 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       floorOrder.forEach((code, idx) => {
         const floor = FLOORS[code];
         const sy = slotTop + idx * slotStep;
-        const badgeCenterY = sy + 14;
+        const badgeCenterY = sy + 12;
         const pt = render.point(`kat_${code}`);
         const lineStartX = railX - 10;
-        const elbowX = Math.max(pt.x + 18, lineStartX - 28);
+        const elbowX = Math.max(pt.x + 18, lineStartX - 24);
 
         labels.group(`etiket_${code}`, (eg) => {
-          // Leader cizgisi (yatay + kirimli diyagonal)
           eg.polyline('leader_cizgi', {
             points: [
               [lineStartX, badgeCenterY],
@@ -430,22 +807,17 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
             strokeWidth: 1.5,
           });
 
-          // Kat kodu kare rozeti
-          drawFloorBadge(eg, 'rozet', {
+          placeFloorBadge(eg, 'rozet', {
             code,
             x: railX,
             y: sy,
-            w: 32,
-            h: 28,
-            fontSize: 12,
           });
 
-          // Kat adi ve bolumler
           eg.text('kat_adi', {
             text: floor.label,
-            x: railX + 42,
-            y: sy + 1,
-            w: railW - 42,
+            x: railX + 38,
+            y: sy,
+            w: railW - 38,
             size: 13.5,
             lineHeight: 16,
             weight: 'bold',
@@ -454,9 +826,9 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
           });
           eg.text('bolumler', {
             text: floor.short,
-            x: railX + 42,
-            y: sy + 19,
-            w: railW - 42,
+            x: railX + 38,
+            y: sy + 18,
+            w: railW - 38,
             size: 11.5,
             lineHeight: 16,
             color: COLORS.inkSecondary,
@@ -476,7 +848,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       });
     });
 
-    // 3D altinda kucuk dondurme ipucu (ikonlu)
+    // 3D altinda kucuk dondurme ipucu
     const hintY = render.y + render.h + 18;
     const hintText = 'Modeli sürükleyerek döndürebilirsiniz';
     const hintM = g.measureText({ text: hintText, size: 12, lineHeight: 16 });
@@ -518,7 +890,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
   cursorY = heroBottom;
 
   // =========================================================================
-  // 03. BUGUN ACIK BOLUMLER (TABLO)
+  // 03. BUGUN ACIK BOLUMLER (TABLO — 04_kat_2_secili comp destekli)
   // =========================================================================
   let bugunBottom = cursorY + 720;
   doc.section('03_bugun', (g) => {
@@ -531,91 +903,118 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       maxW: 960,
     });
 
-    // Filtre sekmeleri: "Tümü · Z · K1 · K2 · K3"
     const filterY = titleEnd + 28;
     const filters = [
-      { slug: 'tumu', label: 'Tümü', code: null, active: true },
-      { slug: 'Z', label: 'Z', code: 'Z', active: false },
-      { slug: 'K1', label: 'K1', code: 'K1', active: false },
-      { slug: 'K2', label: 'K2', code: 'K2', active: false },
-      { slug: 'K3', label: 'K3', code: 'K3', active: false },
+      { slug: 'tumu', label: 'Tümü', code: null },
+      { slug: 'Z', label: 'Z', code: 'Z' },
+      { slug: 'K1', label: 'K1', code: 'K1' },
+      { slug: 'K2', label: 'K2', code: 'K2' },
+      { slug: 'K3', label: 'K3', code: 'K3' },
     ];
-    let fx = M;
-    g.group('kat_filtresi', (fg) => {
-      filters.forEach((f, idx) => {
-        const dotW = f.code ? 10 : 0;
-        const dotGap = f.code ? 6 : 0;
-        const m = fg.measureText({
-          text: f.label,
-          size: 13.5,
-          lineHeight: 18,
-          weight: f.active ? 'bold' : 'semibold',
-          family: f.code ? 'mono' : 'sans',
-        });
-        const itemW = dotW + dotGap + Math.ceil(m.width);
 
-        fg.group(`filtre_${f.slug}`, (it) => {
-          if (f.code) {
-            it.rect('renk_kare', {
-              x: fx,
-              y: filterY + 7,
-              w: 10,
-              h: 10,
-              r: 1,
-              fill: FLOORS[f.code].color,
-            });
-          }
-          it.text('etiket', {
+    function drawFilterStrip(groupName, activeSlug, rightNoteText, groupOpts) {
+      let fx = M;
+      g.group(groupName, (fg) => {
+        filters.forEach((f, idx) => {
+          const isActive = f.slug === activeSlug;
+          const dotW = f.code ? 10 : 0;
+          const dotGap = f.code ? 6 : 0;
+          const m = fg.measureText({
             text: f.label,
-            x: fx + dotW + dotGap,
-            y: filterY,
-            h: 24,
             size: 13.5,
             lineHeight: 18,
-            weight: f.active ? 'bold' : 'semibold',
+            weight: isActive ? 'bold' : 'semibold',
             family: f.code ? 'mono' : 'sans',
-            color: f.active ? COLORS.ink : COLORS.inkSecondary,
-            valign: 'middle',
           });
-          if (f.active) {
-            it.rect('aktif_alt_cizgi', {
-              x: fx,
-              y: filterY + 26,
-              w: itemW,
-              h: 2,
-              fill: COLORS.ink,
-            });
-          }
-        }, { opened: false });
+          const itemW = dotW + dotGap + Math.ceil(m.width);
 
-        fx += itemW;
-        if (idx < filters.length - 1) {
-          fg.text(`ayirici_${idx}`, {
-            text: '·',
-            x: fx + 12,
+          fg.group(`filtre_${f.slug}`, (it) => {
+            if (f.code) {
+              it.rect('renk_kare', {
+                x: fx,
+                y: filterY + 7,
+                w: 10,
+                h: 10,
+                r: 1,
+                fill: FLOORS[f.code].color,
+              });
+            }
+            it.text('etiket', {
+              text: f.label,
+              x: fx + dotW + dotGap,
+              y: filterY,
+              h: 24,
+              size: 13.5,
+              lineHeight: 18,
+              weight: isActive ? 'bold' : 'semibold',
+              family: f.code ? 'mono' : 'sans',
+              color: isActive ? COLORS.ink : COLORS.inkSecondary,
+              valign: 'middle',
+            });
+            if (isActive) {
+              it.rect('aktif_alt_cizgi', {
+                x: fx,
+                y: filterY + 26,
+                w: itemW,
+                h: 2,
+                fill: f.code ? FLOORS[f.code].color : COLORS.ink,
+              });
+            }
+          }, { opened: false });
+
+          fx += itemW;
+          if (idx < filters.length - 1) {
+            fg.text(`ayirici_${idx}`, {
+              text: '·',
+              x: fx + 12,
+              y: filterY,
+              w: 10,
+              h: 24,
+              size: 14,
+              lineHeight: 18,
+              color: COLORS.inkSubtle,
+              align: 'center',
+              valign: 'middle',
+            });
+            fx += 34;
+          }
+        });
+
+        if (rightNoteText) {
+          fg.text('suzme_durumu', {
+            text: rightNoteText,
+            x: webColX(8),
             y: filterY,
-            w: 10,
+            w: webSpanW(8, 5),
             h: 24,
-            size: 14,
-            lineHeight: 18,
-            color: COLORS.inkSubtle,
-            align: 'center',
+            size: 12.5,
+            lineHeight: 16,
+            family: 'mono',
+            color: COLORS.inkSecondary,
+            align: 'right',
             valign: 'middle',
           });
-          fx += 34;
         }
-      });
+      }, groupOpts);
+    }
+
+    drawFilterStrip('kat_filtresi_tumu', 'tumu', null, {
+      comps: ['01_varsayilan', '02_menu_acik', '03_buton_hover'],
+    });
+    drawFilterStrip('kat_filtresi_k2', 'K2', '2. Kat (K2) · 3 bölüm listeleniyor', {
+      hidden: true,
+      comps: ['04_kat_2_secili'],
     });
 
-    // Tablo sutunlari
+    // Tablo sutunlari (12 kolon izgarasina birebir oturur: 3 + 2 + 3 + 2 + 1 + 1 = 12)
     const tableY = filterY + 42;
     const cols = {
-      dept: { x: M, w: 276 },
-      room: { x: M + 292, w: 152 },
-      doc: { x: M + 460, w: 256 },
-      hours: { x: M + 732, w: 196 },
-      slot: { x: M + 944, w: 156 },
-      act: { x: M + 1116, w: 164 },
+      dept: { x: webColX(1), w: webSpanW(1, 3) },
+      room: { x: webColX(4), w: webSpanW(4, 2) },
+      doc: { x: webColX(6), w: webSpanW(6, 3) },
+      hours: { x: webColX(9), w: webSpanW(9, 2) },
+      slot: { x: webColX(11), w: webSpanW(11, 1) },
+      act: { x: webColX(12), w: webSpanW(12, 1) },
     };
 
     const headH = 40;
@@ -633,7 +1032,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       { slug: 'kat_oda', label: 'KAT / ODA', col: cols.room, align: 'left' },
       { slug: 'hekim', label: 'HEKİM', col: cols.doc, align: 'left' },
       { slug: 'saatler', label: 'BUGÜNKÜ SAATLER', col: cols.hours, align: 'left' },
-      { slug: 'ilk_bos', label: 'İLK BOŞ SAAT', col: cols.slot, align: 'left' },
+      { slug: 'ilk_bos', label: 'İLK BOŞ', col: cols.slot, align: 'left' },
     ];
     g.group('tablo_baslik', (th) => {
       headers.forEach((hd) => {
@@ -676,108 +1075,371 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
     ];
 
     const rowH = 54;
-    let ry = tableY + headH;
-    g.group('tablo_satirlari', (tb) => {
-      rows.forEach((row, idx) => {
-        tb.group(`satir_${row.slug}`, (rg) => {
-          rg.text('bolum', {
-            text: row.dept,
-            x: cols.dept.x,
-            y: ry,
-            w: cols.dept.w,
-            h: rowH,
-            size: 14.5,
-            lineHeight: 18,
-            weight: 'semibold',
-            color: COLORS.ink,
-            valign: 'middle',
-          });
-          drawFloorBadge(rg, 'kat_rozeti', {
-            code: row.floor,
-            x: cols.room.x,
-            y: ry + (rowH - 22) / 2,
-            w: 28,
-            h: 22,
-            fontSize: 10.5,
-          });
-          rg.text('oda', {
-            text: `Oda ${row.room}`,
-            x: cols.room.x + 38,
-            y: ry,
-            w: cols.room.w - 38,
-            h: rowH,
-            size: 13.5,
-            lineHeight: 18,
-            family: 'mono',
-            color: COLORS.ink,
-            valign: 'middle',
-          });
-          rg.text('hekim', {
-            text: row.doc,
-            x: cols.doc.x,
-            y: ry,
-            w: cols.doc.w,
-            h: rowH,
-            size: 14,
-            lineHeight: 18,
-            color: COLORS.inkSecondary,
-            valign: 'middle',
-          });
-          rg.text('saatler', {
-            text: row.hours,
-            x: cols.hours.x,
-            y: ry,
-            w: cols.hours.w,
-            h: rowH,
-            size: 13,
-            lineHeight: 18,
-            family: 'mono',
-            color: COLORS.inkSecondary,
-            valign: 'middle',
-          });
-          rg.text('ilk_bos', {
-            text: row.slot,
-            x: cols.slot.x,
-            y: ry,
-            w: cols.slot.w,
-            h: rowH,
-            size: 13.5,
-            lineHeight: 18,
-            weight: 'bold',
-            family: 'mono',
-            color: COLORS.ink,
-            valign: 'middle',
-          });
-          rg.text('randevu_link', {
-            text: 'Al →',
-            x: cols.act.x,
-            y: ry,
-            w: cols.act.w,
-            h: rowH,
-            size: 13.5,
-            lineHeight: 18,
-            weight: 'semibold',
-            color: COLORS.ink,
-            align: 'right',
-            valign: 'middle',
-          });
-          rg.line('alt_cizgi', {
-            x1: M,
-            y1: ry + rowH + 0.5,
-            x2: R,
-            y2: ry + rowH + 0.5,
-            stroke: idx === rows.length - 1 ? COLORS.lineStrong : COLORS.line,
-            strokeWidth: 1,
-          });
-        }, { opened: false });
-        ry += rowH;
-      });
-    });
 
+    function drawTableRows(groupName, rowList, groupOpts, k2Summary = false) {
+      let ry = tableY + headH;
+      g.group(groupName, (tb) => {
+        rowList.forEach((row, idx) => {
+          tb.group(`satir_${row.slug}`, (rg) => {
+            rg.text('bolum', {
+              text: row.dept,
+              x: cols.dept.x,
+              y: ry,
+              w: cols.dept.w,
+              h: rowH,
+              size: 14.5,
+              lineHeight: 18,
+              weight: 'semibold',
+              color: COLORS.ink,
+              valign: 'middle',
+            });
+            placeFloorBadge(rg, 'kat_rozeti', {
+              code: row.floor,
+              x: cols.room.x,
+              y: ry + (rowH - 24) / 2,
+            });
+            rg.text('oda', {
+              text: `Oda ${row.room}`,
+              x: cols.room.x + 40,
+              y: ry,
+              w: cols.room.w - 40,
+              h: rowH,
+              size: 13.5,
+              lineHeight: 18,
+              family: 'mono',
+              color: COLORS.ink,
+              valign: 'middle',
+            });
+            rg.text('hekim', {
+              text: row.doc,
+              x: cols.doc.x,
+              y: ry,
+              w: cols.doc.w,
+              h: rowH,
+              size: 14,
+              lineHeight: 18,
+              color: COLORS.inkSecondary,
+              valign: 'middle',
+            });
+            rg.text('saatler', {
+              text: row.hours,
+              x: cols.hours.x,
+              y: ry,
+              w: cols.hours.w,
+              h: rowH,
+              size: 13,
+              lineHeight: 18,
+              family: 'mono',
+              color: COLORS.inkSecondary,
+              valign: 'middle',
+            });
+            rg.text('ilk_bos', {
+              text: row.slot,
+              x: cols.slot.x,
+              y: ry,
+              w: cols.slot.w,
+              h: rowH,
+              size: 13.5,
+              lineHeight: 18,
+              weight: 'bold',
+              family: 'mono',
+              color: COLORS.ink,
+              valign: 'middle',
+            });
+            rg.text('randevu_link', {
+              text: 'Al →',
+              x: cols.act.x,
+              y: ry,
+              w: cols.act.w,
+              h: rowH,
+              size: 13.5,
+              lineHeight: 18,
+              weight: 'semibold',
+              color: COLORS.ink,
+              align: 'right',
+              valign: 'middle',
+            });
+            rg.line('alt_cizgi', {
+              x1: M,
+              y1: ry + rowH + 0.5,
+              x2: R,
+              y2: ry + rowH + 0.5,
+              stroke: idx === rowList.length - 1 ? COLORS.lineStrong : COLORS.line,
+              strokeWidth: 1,
+            });
+          }, { opened: false });
+          ry += rowH;
+        });
+
+        if (k2Summary) {
+          const panelY = ry + 18;
+          const panelH = 292;
+          tb.group('k2_suzulen_panel', (kp) => {
+            kp.rect('panel_zemin', {
+              x: M,
+              y: panelY,
+              w: CW,
+              h: panelH,
+              r: RADIUS.paper,
+              fill: COLORS.paper,
+              stroke: COLORS.lineStrong,
+              strokeWidth: 1,
+            });
+            kp.rect('panel_sol_serit', {
+              x: M,
+              y: panelY,
+              w: 4,
+              h: panelH,
+              r: [RADIUS.paper, 0, 0, RADIUS.paper],
+              fill: FLOORS.K2.color,
+            });
+
+            // Sol: suzulen 2. katin kucuk kat plani (kat-2-rota render'i)
+            const planX = M + 20;
+            const planY = panelY + 16;
+            const planW = 416;
+            const planH = 260;
+            const k2Plan = place3dRender(kp, assets3d, 'kat-2-rota', {
+              x: planX,
+              y: planY,
+              w: planW,
+              h: planH,
+              layerName: 'k2_suzulen_kat_plani',
+              compact: true,
+            });
+            if (k2Plan.loaded) {
+              kp.rect('k2_plan_cerceve', {
+                x: k2Plan.x,
+                y: k2Plan.y,
+                w: k2Plan.w,
+                h: k2Plan.h,
+                r: RADIUS.paper,
+                stroke: COLORS.lineStrong,
+                strokeWidth: 1,
+              });
+            }
+
+            const ptAsansor = k2Plan.point('asansor');
+            kp.circle('k2_nokta_asansor', {
+              cx: ptAsansor.x,
+              cy: ptAsansor.y,
+              r: 4,
+              fill: COLORS.ink,
+              stroke: COLORS.paper,
+              strokeWidth: 1.5,
+            });
+
+            const planPins = [
+              { key: 'oda_204', label: '204', dx: 8, dy: -9 },
+              { key: 'oda_208', label: '208', dx: 8, dy: -9 },
+              { key: 'oda_211', label: '211', dx: 8, dy: -9 },
+            ];
+            planPins.forEach((pin) => {
+              const pt = k2Plan.point(pin.key);
+              kp.circle(`k2_nokta_${pin.key}`, {
+                cx: pt.x,
+                cy: pt.y,
+                r: 4.5,
+                fill: FLOORS.K2.color,
+                stroke: COLORS.paper,
+                strokeWidth: 1.5,
+              });
+              const tagW = 34;
+              const tagH = 18;
+              const tagX = clamp(Math.round(pt.x + pin.dx), k2Plan.x + 6, k2Plan.x + k2Plan.w - tagW - 6);
+              const tagY = clamp(Math.round(pt.y + pin.dy), k2Plan.y + 6, k2Plan.y + k2Plan.h - tagH - 6);
+              kp.rect(`k2_etiket_zemin_${pin.key}`, {
+                x: tagX,
+                y: tagY,
+                w: tagW,
+                h: tagH,
+                r: RADIUS.paper,
+                fill: COLORS.paper,
+                stroke: COLORS.lineDark,
+                strokeWidth: 1,
+              });
+              kp.text(`k2_etiket_yazi_${pin.key}`, {
+                text: pin.label,
+                x: tagX,
+                y: tagY,
+                w: tagW,
+                h: tagH,
+                size: 10.5,
+                lineHeight: 13,
+                weight: 'bold',
+                family: 'mono',
+                color: COLORS.ink,
+                align: 'center',
+                valign: 'middle',
+              });
+            });
+
+            // Sag: 2. kattaki uc bolumun oda numaralari
+            const infoX = M + 460;
+            const infoRight = R - 24;
+            const infoW = infoRight - infoX;
+
+            placeFloorBadge(kp, 'k2_panel_rozet', { code: 'K2', x: infoX, y: panelY + 18 });
+            kp.text('k2_panel_baslik', {
+              text: '2. Kat (K2) · Kat planı ve odalar',
+              x: infoX + 40,
+              y: panelY + 16,
+              w: infoW - 240,
+              h: 28,
+              size: 17,
+              lineHeight: 22,
+              weight: 'bold',
+              family: 'display',
+              color: COLORS.ink,
+              valign: 'middle',
+            });
+            kp.text('k2_tumu_link', {
+              text: 'Tüm katları göster →',
+              x: infoRight - 196,
+              y: panelY + 16,
+              w: 196,
+              h: 28,
+              size: 13,
+              lineHeight: 18,
+              weight: 'semibold',
+              color: COLORS.ink,
+              align: 'right',
+              valign: 'middle',
+            });
+            kp.line('k2_baslik_cizgi', {
+              x1: infoX,
+              y1: panelY + 54.5,
+              x2: infoRight,
+              y2: panelY + 54.5,
+              stroke: COLORS.lineStrong,
+              strokeWidth: 1,
+            });
+
+            const k2Rooms = [
+              {
+                slug: 'kardiyoloji',
+                room: '204–205',
+                dept: 'Kardiyoloji',
+                detail: 'Uzm. Dr. Mehmet Özkan · Muayene: Oda 204 · EKG / efor: Oda 205',
+                slot: 'İlk boş: 13:30',
+              },
+              {
+                slug: 'cocuk_sagligi',
+                room: '208–209',
+                dept: 'Çocuk Sağlığı',
+                detail: 'Uzm. Dr. Elif Çelik · Sağlam çocuk takibi, aşı ve muayene',
+                slot: 'İlk boş: 09:45',
+              },
+              {
+                slug: 'dermatoloji',
+                room: '211',
+                dept: 'Dermatoloji',
+                detail: 'Uzm. Dr. Deniz Aydın · Cilt hastalıkları, alerji ve dermatoskopi',
+                slot: 'İlk boş: 14:00',
+              },
+            ];
+
+            const roomRowH = 56;
+            k2Rooms.forEach((rm, rIdx) => {
+              const rTop = panelY + 62 + rIdx * roomRowH;
+              kp.group(`k2_oda_${rm.slug}`, (rk) => {
+                rk.rect('oda_kutu', {
+                  x: infoX,
+                  y: rTop + 14,
+                  w: 76,
+                  h: 28,
+                  r: RADIUS.paper,
+                  fill: FLOORS.K2.color,
+                });
+                rk.text('oda_kodu', {
+                  text: rm.room,
+                  x: infoX,
+                  y: rTop + 14,
+                  w: 76,
+                  h: 28,
+                  size: 12,
+                  lineHeight: 15,
+                  weight: 'bold',
+                  family: 'mono',
+                  color: FLOORS.K2.textColor,
+                  align: 'center',
+                  valign: 'middle',
+                });
+                rk.text('bolum_adi', {
+                  text: rm.dept,
+                  x: infoX + 90,
+                  y: rTop + 8,
+                  w: infoW - 230,
+                  size: 14.5,
+                  lineHeight: 19,
+                  weight: 'semibold',
+                  color: COLORS.ink,
+                });
+                rk.text('bolum_detay', {
+                  text: rm.detail,
+                  x: infoX + 90,
+                  y: rTop + 29,
+                  w: infoW - 230,
+                  size: 12.5,
+                  lineHeight: 17,
+                  color: COLORS.inkSecondary,
+                });
+                rk.text('ilk_bos', {
+                  text: rm.slot,
+                  x: infoRight - 132,
+                  y: rTop,
+                  w: 132,
+                  h: roomRowH,
+                  size: 12,
+                  lineHeight: 16,
+                  weight: 'bold',
+                  family: 'mono',
+                  color: COLORS.ink,
+                  align: 'right',
+                  valign: 'middle',
+                });
+                rk.line('alt_cizgi', {
+                  x1: infoX,
+                  y1: rTop + roomRowH + 0.5,
+                  x2: infoRight,
+                  y2: rTop + roomRowH + 0.5,
+                  stroke: COLORS.line,
+                  strokeWidth: 1,
+                });
+              }, { opened: false });
+            });
+
+            kp.text('k2_asansor_notu', {
+              text: 'Asansör ve merdiven kuzey-batı köşededir; 2. kata çıkınca koridor boyunca üç bölüm sıralanır.',
+              x: infoX,
+              y: panelY + 242,
+              w: infoW,
+              h: 34,
+              size: 12,
+              lineHeight: 16,
+              color: COLORS.inkSecondary,
+              valign: 'middle',
+            });
+          });
+        }
+      }, groupOpts);
+    }
+
+    drawTableRows('tablo_satirlari_tumu', rows, {
+      comps: ['01_varsayilan', '02_menu_acik', '03_buton_hover'],
+    });
+    drawTableRows(
+      'tablo_satirlari_k2',
+      rows.filter((r) => r.floor === 'K2'),
+      { hidden: true, comps: ['04_kat_2_secili'] },
+      true
+    );
+
+    const tableBottomY = tableY + headH + rows.length * rowH;
     const foot = g.text('dipnot', {
       text: 'Kan alma 08:00–11:00 saatleri arasındadır; aç karnına gelin. Danışma ve kayıt zemin katta, Z01 numaralı bankodadır.',
       x: M,
-      y: ry + 16,
+      y: tableBottomY + 16,
       w: CW,
       size: 12.5,
       lineHeight: 18,
@@ -797,7 +1459,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
   cursorY = bugunBottom;
 
   // =========================================================================
-  // 04. BINADA YOL BULMA (ADIMLAR + 3D K2 ROTA)
+  // 04. BINADA YOL BULMA (ADIMLAR + 3D K2 ROTA — Kolon 1-4 / 5-12)
   // =========================================================================
   let yolBottom = cursorY + 760;
   doc.section('04_yol_bulma', (g) => {
@@ -812,7 +1474,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
     });
 
     const contentY = titleEnd + 40;
-    const leftW = 440;
+    const leftW = webSpanW(1, 4); // 411
 
     // Sol: 4 numarali adim (kart degil, ince cizgili liste)
     const steps = [
@@ -914,13 +1576,13 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       ['Z', 'K1', 'K2', 'K3'].forEach((code) => {
         const floor = FLOORS[code];
         lg.group(`lejant_${code}`, (rg) => {
-          drawFloorBadge(rg, 'rozet', { code, x: M, y: ly, w: 28, h: 22, fontSize: 10.5 });
+          placeFloorBadge(rg, 'rozet', { code, x: M, y: ly });
           rg.text('kat_ad', {
             text: floor.label,
             x: M + 38,
             y: ly,
             w: 58,
-            h: 22,
+            h: 24,
             size: 12.5,
             lineHeight: 16,
             weight: 'semibold',
@@ -930,30 +1592,30 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
           const descM = rg.text('bolumler', {
             text: floor.legend,
             x: M + 100,
-            y: ly + 2,
+            y: ly + 3,
             w: leftW - 100,
             size: 12,
             lineHeight: 17,
             color: COLORS.inkSecondary,
           });
-          ly = Math.max(ly + 30, descM.bottom + 10);
+          ly = Math.max(ly + 32, descM.bottom + 10);
         }, { opened: false });
       });
     });
 
-    // Sag: ornek rota baslik seridi + 3d_kat_2_rota render'i
-    const rightX = 568;
-    const rightW = R - rightX; // 792
+    // Sag (Kolon 5-12): ornek rota baslik seridi + 3d_kat_2_rota render'i
+    const rightX = webColX(5);
+    const rightW = webSpanW(5, 8); // 845
     const stripH = 40;
 
     g.group('rota_ust_serit', (rs) => {
       rs.line('ust_cizgi', { x1: rightX, y1: contentY + 0.5, x2: R, y2: contentY + 0.5, stroke: COLORS.ink, strokeWidth: 1.5 });
-      drawFloorBadge(rs, 'rozet_K2', { code: 'K2', x: rightX, y: contentY + 9, w: 28, h: 22, fontSize: 10.5 });
+      placeFloorBadge(rs, 'rozet_K2', { code: 'K2', x: rightX, y: contentY + 8 });
       rs.text('baslik', {
         text: 'Örnek rota · 2. Kat · Kardiyoloji',
-        x: rightX + 38,
+        x: rightX + 40,
         y: contentY,
-        w: 420,
+        w: 440,
         h: stripH,
         size: 14,
         lineHeight: 18,
@@ -979,7 +1641,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
     }, { opened: false });
 
     const mapY = contentY + stripH + 12;
-    const mapH = 495; // 792x495 = 1600x1000 (1.6) oranina birebir
+    const mapH = 528; // 845x528 = 1.6 oranina uyumlu
     const plan = place3dRender(g, assets3d, 'kat-2-rota', {
       x: rightX,
       y: mapY,
@@ -1000,13 +1662,11 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       });
     }
 
-    // JSON koordinatlarindan asansor, rota ortasi ve 204 odasi etiketleri
     const ptElev = plan.point('asansor');
     const pt204 = plan.point('oda_204');
 
     g.group('rota_etiketleri', (re) => {
-      // Asansor etiketi (sol ust yone cekilir)
-      const elevTagX = clamp(Math.round(ptElev.x - 108), plan.x + 16, plan.x + plan.w - 140);
+      const elevTagX = clamp(Math.round(ptElev.x - 108), plan.x + 16, plan.x + plan.w - 150);
       const elevTagY = clamp(Math.round(ptElev.y - 54), plan.y + 16, plan.y + plan.h - 46);
       re.polyline('leader_asansor', {
         points: [
@@ -1031,12 +1691,11 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         mono: true,
       });
 
-      // 204 odasi etiketi (sag alt yone cekilir)
-      const roomTagWEst = 196;
+      const roomTagWEst = 208;
       const roomTagX = clamp(Math.round(pt204.x - 24), plan.x + 16, plan.x + plan.w - roomTagWEst - 16);
-      let roomTagY = clamp(Math.round(pt204.y + 28), plan.y + 16, plan.y + plan.h - 42);
-      if (Math.abs(roomTagY - elevTagY) < 40) {
-        roomTagY = clamp(plan.y + plan.h - 44, plan.y + 56, plan.y + plan.h - 42);
+      let roomTagY = clamp(Math.round(pt204.y + 28), plan.y + 16, plan.y + plan.h - 46);
+      if (Math.abs(roomTagY - elevTagY) < 42) {
+        roomTagY = clamp(plan.y + plan.h - 48, plan.y + 56, plan.y + plan.h - 46);
       }
       re.polyline('leader_oda_204', {
         points: [
@@ -1061,7 +1720,6 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         badgeCode: 'K2',
       });
 
-      // Rota mesafe etiketi (iki nokta arasi aciksa ortanin ustunde)
       const dist = Math.hypot(pt204.x - ptElev.x, pt204.y - ptElev.y);
       if (dist >= 180) {
         const midX = (ptElev.x + pt204.x) / 2;
@@ -1100,7 +1758,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
   cursorY = yolBottom;
 
   // =========================================================================
-  // 05. TAHLIL SONUC BELGESI
+  // 05. TAHLIL SONUC BELGESI (Kolon 1-7 / 8-12)
   // =========================================================================
   let sonucBottom = cursorY + 640;
   doc.section('05_sonuc_belgesi', (g) => {
@@ -1114,10 +1772,10 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
     });
 
     const contentY = titleEnd + 40;
-    const sheetW = 740;
+    const sheetW = webSpanW(1, 7); // 737
     const sheetPad = 28;
     const sheetInX = M + sheetPad;
-    const sheetInW = sheetW - sheetPad * 2; // 684
+    const sheetInW = sheetW - sheetPad * 2; // 681
     const sheetRight = sheetInX + sheetInW;
 
     const tests = [
@@ -1131,7 +1789,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
     const tRowH = 42;
     const sheetH = 174 + 34 + tests.length * tRowH + 56; // 516
 
-    // Sol: klinik belge kagidi (golgesiz, 1 px cizgi, 2 px kose)
+    // Sol: klinik belge kagidi
     g.group('ornek_sonuc_kagidi', (s) => {
       s.rect('kagit_zemini', {
         x: M,
@@ -1144,13 +1802,12 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         strokeWidth: 1,
       });
 
-      // Belge ust antet
-      s.logoMark('antet_logo', { x: sheetInX, y: contentY + 24, size: 22 });
+      s.akilli('antet_logo', logo({ size: 24, ters: false }), { x: sheetInX, y: contentY + 23 });
       s.text('antet_baslik', {
         text: 'AKILLI KLİNİK · BİYOKİMYA LABORATUVARI',
-        x: sheetInX + 30,
-        y: contentY + 24,
-        h: 22,
+        x: sheetInX + 32,
+        y: contentY + 23,
+        h: 24,
         size: 12.5,
         lineHeight: 16,
         weight: 'bold',
@@ -1162,9 +1819,9 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       s.text('antet_belge_no', {
         text: 'ÖRNEK BELGE · LAB-2026-04182',
         x: sheetRight - 240,
-        y: contentY + 24,
+        y: contentY + 23,
         w: 240,
-        h: 22,
+        h: 24,
         size: 10,
         lineHeight: 14,
         family: 'mono',
@@ -1181,12 +1838,11 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         strokeWidth: 1.5,
       });
 
-      // Maskeli hasta bilgileri
       const metaFields = [
         { slug: 'hasta', label: 'Hasta:', val: 'A*** Y***', x: sheetInX, y: contentY + 76 },
-        { slug: 'numune', label: 'Numune:', val: '15.12.2026 09:12', x: sheetInX + 340, y: contentY + 76 },
+        { slug: 'numune', label: 'Numune:', val: CLINIC.sampleTime, x: sheetInX + 340, y: contentY + 76 },
         { slug: 'bolum', label: 'İsteyen bölüm:', val: 'Dahiliye (K1 · 101)', x: sheetInX, y: contentY + 100 },
-        { slug: 'onay', label: 'Onay:', val: '15.12.2026 14:40', x: sheetInX + 340, y: contentY + 100 },
+        { slug: 'onay', label: 'Onay:', val: CLINIC.approvalTime, x: sheetInX + 340, y: contentY + 100 },
       ];
       metaFields.forEach((mf) => {
         s.text(`meta_${mf.slug}_etiket`, {
@@ -1219,13 +1875,12 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         strokeWidth: 1,
       });
 
-      // Test tablosu
       const tCols = {
-        test: { x: sheetInX, w: 256 },
-        val: { x: sheetInX + 266, w: 80 },
-        unit: { x: sheetInX + 358, w: 72 },
-        ref: { x: sheetInX + 442, w: 132 },
-        flag: { x: sheetInX + 584, w: 100 },
+        test: { x: sheetInX, w: 254 },
+        val: { x: sheetInX + 264, w: 80 },
+        unit: { x: sheetInX + 356, w: 72 },
+        ref: { x: sheetInX + 440, w: 132 },
+        flag: { x: sheetInX + 581, w: 100 },
       };
       const tHeadY = contentY + 144;
       const tHeadH = 34;
@@ -1265,7 +1920,6 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       tests.forEach((t) => {
         s.group(`test_${t.slug}`, (tg) => {
           if (t.flag) {
-            // Aralik disi deger: kirmizi yerine hafif kagit tonu + murekkep isaret (kirmizi yalniz 112)
             tg.rect('vurgu_zemin', {
               x: sheetInX,
               y: ty + 1,
@@ -1375,7 +2029,6 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         ty += tRowH;
       });
 
-      // Belge alt imza satiri
       s.text('onaylayan', {
         text: 'Onaylayan: Uzm. Dr. Selin Kaya (Tıbbi Biyokimya) · Laboratuvar Z04',
         x: sheetInX,
@@ -1402,9 +2055,9 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       });
     });
 
-    // Sag: 3 madde duz metin + Sonuc Sorgula dugmesi
-    const rightX = M + sheetW + 56; // 876
-    const rightW = R - rightX;      // 484
+    // Sag (Kolon 8-12): 3 madde duz metin + akilli Sonuc Sorgula dugmesi
+    const rightX = webColX(8);
+    const rightW = webSpanW(8, 5); // 519
     const notes = [
       {
         slug: 'ne_zaman',
@@ -1458,22 +2111,16 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       });
     });
 
-    g.button('belge_sonuc_sorgula', {
-      x: rightX,
-      y: ny + 12,
-      w: 172,
-      h: 44,
-      label: 'Sonuç Sorgula',
-      fill: COLORS.bg,
-      stroke: COLORS.ink,
-      strokeWidth: 1.5,
-      textColor: COLORS.ink,
-      fontSize: 13.5,
-      weight: 'semibold',
-      r: RADIUS.btn,
-    });
+    g.akilli('buton_belge_sonuc_sorgula', butonBileseni({
+      tur: 'ikincil',
+      durum: 'normal',
+      etiket: 'Sonuç Sorgula',
+      w: 162,
+      h: 48,
+      fontSize: 14,
+    }), { x: rightX, y: ny + 12 });
 
-    sonucBottom = Math.max(contentY + sheetH, ny + 56) + 72;
+    sonucBottom = Math.max(contentY + sheetH, ny + 60) + 72;
     g.line('bolum_alt_cizgi', {
       x1: M,
       y1: sonucBottom - 0.5,
@@ -1486,7 +2133,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
   cursorY = sonucBottom;
 
   // =========================================================================
-  // 06. HEKIMLER (LISTE — KART DEGIL)
+  // 06. HEKIMLER (LISTE — 12 kolon izgarasina oturur)
   // =========================================================================
   let hekimBottom = cursorY + 900;
   doc.section('06_hekimler', (g) => {
@@ -1523,27 +2170,31 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
     const rowH = 128;
     let dy = listY;
 
+    const infoX = webColX(2);
+    const infoW = webSpanW(2, 4);
+    const roomX = webColX(6);
+    const daysX = webColX(8);
+    const actX = webColX(11);
+    const actW = webSpanW(11, 2);
+
     doctors.forEach((docItem, idx) => {
       g.group(`hekim_${docItem.slug}`, (hg) => {
-        const photoSize = 96;
-        const photoY = dy + (rowH - photoSize) / 2;
-        hg.photoPlaceholder(`hekim_${docItem.slug}`, {
-          x: M,
-          y: photoY,
-          w: photoSize,
-          h: photoSize,
-          r: RADIUS.paper,
-          icon: 'user',
-          iconSize: 24,
-          compact: true,
+        const plateSize = 85;
+        const plateY = dy + (rowH - plateSize) / 2;
+        drawKapiTabelasi(hg, `kapi_tabelasi_${docItem.room}`, {
+          kat: docItem.floor,
+          oda: docItem.room,
+          x: webColX(1),
+          y: plateY,
+          w: plateSize,
+          h: plateSize,
         });
 
-        // Ad, bolum, kisa alan
         hg.text('ad', {
           text: docItem.name,
-          x: M + 124,
+          x: infoX,
           y: dy + 30,
-          w: 360,
+          w: infoW,
           size: 20,
           lineHeight: 24,
           weight: 'bold',
@@ -1552,9 +2203,9 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         });
         hg.text('bolum', {
           text: docItem.dept,
-          x: M + 124,
+          x: infoX,
           y: dy + 57,
-          w: 360,
+          w: infoW,
           size: 14,
           lineHeight: 18,
           weight: 'semibold',
@@ -1562,28 +2213,24 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         });
         hg.text('alan', {
           text: docItem.focus,
-          x: M + 124,
+          x: infoX,
           y: dy + 78,
-          w: 360,
+          w: infoW,
           size: 12.5,
           lineHeight: 17,
           color: COLORS.inkSecondary,
         });
 
-        // Kat / oda
-        drawFloorBadge(hg, 'kat_rozeti', {
+        placeFloorBadge(hg, 'kat_rozeti', {
           code: docItem.floor,
-          x: M + 508,
+          x: roomX,
           y: dy + (rowH - 24) / 2,
-          w: 30,
-          h: 24,
-          fontSize: 11,
         });
         hg.text('oda', {
           text: `Oda ${docItem.room}`,
-          x: M + 548,
+          x: roomX + 40,
           y: dy,
-          w: 110,
+          w: webSpanW(6, 2) - 40,
           h: rowH,
           size: 13.5,
           lineHeight: 18,
@@ -1592,8 +2239,6 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
           valign: 'middle',
         });
 
-        // Calisma gunleri kutucuklari (Pzt..Cmt)
-        const daysX = M + 696;
         const boxW = 38;
         const boxH = 28;
         const boxGap = 6;
@@ -1601,7 +2246,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
           text: 'ÇALIŞMA GÜNLERİ',
           x: daysX,
           y: dy + 34,
-          w: 260,
+          w: webSpanW(8, 3),
           size: 10,
           lineHeight: 13,
           weight: 'bold',
@@ -1639,12 +2284,11 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
           });
         });
 
-        // Randevu baglantisi
         hg.text('randevu_link', {
           text: 'Randevu →',
-          x: R - 140,
+          x: actX,
           y: dy,
-          w: 140,
+          w: actW,
           h: rowH,
           size: 14,
           lineHeight: 18,
@@ -1679,7 +2323,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
   cursorY = hekimBottom;
 
   // =========================================================================
-  // 07. MOBIL UYGULAMA (AYNI MOBIL EKRAN + 4 SOMUT OZELLIK)
+  // 07. MOBIL UYGULAMA (Kolon 2-4 telefon / Kolon 6-12 icerik)
   // =========================================================================
   let mobilBottom = cursorY + 760;
   doc.section('07_mobil', (g) => {
@@ -1694,13 +2338,12 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
 
     const contentY = titleEnd + 44;
 
-    // Sol: sade telefon cercevesi (golgesiz) icinde mobil ekranin kucultulmus hali
-    const screenW = 280;
-    const screenH = Math.round((screenW * SPACE.mobileHeight) / SPACE.mobileWidth); // 606
+    const screenW = 278;
+    const screenH = Math.round((screenW * SPACE.mobileHeight) / SPACE.mobileWidth); // 602
     const bezel = 12;
-    const frameW = screenW + bezel * 2;
+    const frameW = screenW + bezel * 2; // 302 = tam Kolon 2-4 genisligi!
     const frameH = screenH + bezel * 2;
-    const frameX = M + 80;
+    const frameX = webColX(2);
     const frameY = contentY;
 
     g.group('telefon_cercevesi', (pf) => {
@@ -1742,9 +2385,9 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       });
     });
 
-    // Sag: 4 somut ozellik + sade siyah cizgili magaza dugmeleri
-    const rightX = 568;
-    const rightW = 620;
+    // Sag (Kolon 6-12): 4 somut ozellik + akilli magaza dugmeleri
+    const rightX = webColX(6);
+    const rightW = webSpanW(6, 6); // 628
     const intro = g.text('giris_metni', {
       text: 'Kliniğe gelmeden önce ve muayene sırasında ihtiyacınız olan dört bilgi tek ekranda.',
       x: rightX,
@@ -1824,40 +2467,26 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
     });
 
     const storeY = fy + 32;
-    g.button('app_store', {
-      x: rightX,
-      y: storeY,
+    g.akilli('buton_app_store', butonBileseni({
+      tur: 'ikincil',
+      durum: 'normal',
+      etiket: 'App Store',
       w: 184,
-      h: 46,
-      label: 'App Store',
-      fill: COLORS.bg,
-      stroke: COLORS.ink,
-      strokeWidth: 1.5,
-      textColor: COLORS.ink,
-      fontSize: 13.5,
-      weight: 'semibold',
-      r: RADIUS.btn,
+      h: 48,
+      fontSize: 14,
       icon: 'download',
-      iconSize: 15,
-    });
-    g.button('google_play', {
-      x: rightX + 198,
-      y: storeY,
+    }), { x: rightX, y: storeY });
+    g.akilli('buton_google_play', butonBileseni({
+      tur: 'ikincil',
+      durum: 'normal',
+      etiket: 'Google Play',
       w: 184,
-      h: 46,
-      label: 'Google Play',
-      fill: COLORS.bg,
-      stroke: COLORS.ink,
-      strokeWidth: 1.5,
-      textColor: COLORS.ink,
-      fontSize: 13.5,
-      weight: 'semibold',
-      r: RADIUS.btn,
+      h: 48,
+      fontSize: 14,
       icon: 'download',
-      iconSize: 15,
-    });
+    }), { x: rightX + 198, y: storeY });
 
-    mobilBottom = Math.max(frameY + frameH, storeY + 46) + 72;
+    mobilBottom = Math.max(frameY + frameH, storeY + 48) + 72;
     g.line('bolum_alt_cizgi', {
       x1: M,
       y1: mobilBottom - 0.5,
@@ -1870,7 +2499,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
   cursorY = mobilBottom;
 
   // =========================================================================
-  // 08. ILETISIM VE ULASIM
+  // 08. ILETISIM VE ULASIM (Kolon 1-5 / Kolon 6-12)
   // =========================================================================
   let iletisimBottom = cursorY + 660;
   doc.section('08_iletisim', (g) => {
@@ -1884,10 +2513,9 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
     });
 
     const contentY = titleEnd + 40;
-    const leftW = 528;
+    const leftW = webSpanW(1, 5); // 519
     let iy = contentY;
 
-    // Adres ve telefon
     g.text('adres_etiket', {
       text: 'ADRES',
       x: M,
@@ -1921,7 +2549,6 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       color: COLORS.inkSecondary,
     });
 
-    // Calisma saatleri tablosu
     iy = tel.bottom + 30;
     g.text('saatler_etiket', {
       text: 'ÇALIŞMA SAATLERİ',
@@ -1972,7 +2599,6 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       g.line(`saat_${hr.slug}_cizgi`, { x1: M, y1: iy + 0.5, x2: M + leftW, y2: iy + 0.5, stroke: COLORS.line, strokeWidth: 1 });
     });
 
-    // Otopark
     iy += 26;
     g.text('otopark_etiket', {
       text: 'OTOPARK',
@@ -1996,7 +2622,6 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       color: COLORS.inkSecondary,
     });
 
-    // SGK ve anlasmali sigortalar (duz liste)
     iy = park.bottom + 24;
     g.text('sigorta_etiket', {
       text: 'SGK VE ANLAŞMALI SİGORTALAR',
@@ -2011,7 +2636,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       color: COLORS.inkSecondary,
     });
     const ins = g.text('sigorta_deger', {
-      text: 'SGK (Genel Sağlık Sigortası) · Allianz · Anadolu Sigorta · AXA · Acıbadem Sigorta · Mapfre · Türkiye Sigorta',
+      text: CLINIC.insuranceNote,
       x: M,
       y: iy + 18,
       w: leftW,
@@ -2020,47 +2645,21 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       color: COLORS.inkSecondary,
     });
 
-    // Tek kirmizi satir: acil 112 notu (tum tasarimda #B3261E yalniz burada)
-    const emY = ins.bottom + 28;
-    g.group('acil_durum_notu', (em) => {
-      em.rect('sol_serit', {
-        x: M,
-        y: emY,
-        w: 3,
-        h: 34,
-        fill: COLORS.emergency,
-      });
-      em.text('metin', {
-        text: CLINIC.emergencyNote,
-        x: M + 14,
-        y: emY,
-        w: leftW - 14,
-        h: 34,
-        size: 13.5,
-        lineHeight: 18,
-        weight: 'semibold',
-        color: COLORS.emergency,
-        valign: 'middle',
-      });
-    }, { layerColor: 'red' });
+    const emEnd = drawEmergencyNote(g, { x: M, y: ins.bottom + 28, w: leftW });
 
-    // Sag: harita yer tutucu
-    const mapX = 668;
-    const mapW = R - mapX; // 692
+    // Sag (Kolon 6-12): sematik konum krokisi
+    const mapX = webColX(6);
+    const mapW = webSpanW(6, 7); // 737
     const mapH = 420;
-    g.photoPlaceholder('foto_yer_tutucu_harita', {
+    drawKroki(g, {
       x: mapX,
       y: contentY,
       w: mapW,
       h: mapH,
-      r: RADIUS.paper,
-      icon: 'mapPin',
-      iconSize: 26,
-      label: 'Konum haritası',
-      sublabel: CLINIC.address,
+      name: 'kroki_ana_sayfa',
     });
     const transit = g.text('toplu_tasima_notu', {
-      text: 'Tramvay: Şirinyalı durağına 450 m · Otobüs: Lara Cad. durağı (KL08, LF09, LC07).',
+      text: CLINIC.transitBusNote,
       x: mapX,
       y: contentY + mapH + 14,
       w: mapW,
@@ -2069,109 +2668,27 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       color: COLORS.inkSecondary,
     });
 
-    iletisimBottom = Math.max(emY + 34, transit.bottom) + 80;
+    iletisimBottom = Math.max(emEnd, transit.bottom) + 80;
   }, { layerColor: 'orange' });
   cursorY = iletisimBottom;
 
   // =========================================================================
-  // 09. ALT BILGI (KOYU MUREKKEP ZEMIN)
+  // 09. ALT BILGI (ORTAK FONKSIYON)
   // =========================================================================
-  const footerH = 264;
-  doc.section('09_alt_bilgi', (g) => {
-    const fy = cursorY;
-    g.rect('arkaplan', { x: 0, y: fy, w: W, h: footerH, fill: COLORS.ink });
-
-    // Sol marka ve adres
-    g.logoMark('logo_isareti', { x: M, y: fy + 48, size: 30, inverted: true });
-    g.text('logo_yazisi', {
-      text: CLINIC.name,
-      x: M + 40,
-      y: fy + 48,
-      h: 30,
-      size: 17.5,
-      lineHeight: 20,
-      weight: 'bold',
-      family: 'display',
-      color: COLORS.inkOnDark,
-      valign: 'middle',
-    });
-    g.text('alt_adres', {
-      text: `${CLINIC.address}\n${CLINIC.phone}`,
-      x: M,
-      y: fy + 92,
-      w: 360,
-      size: 12.5,
-      lineHeight: 20,
-      color: COLORS.inkOnDarkMuted,
-    });
-
-    // 3 sade baglanti sutunu
-    const linkCols = [
-      { slug: 'klinik', title: 'KLİNİK', x: 580, items: ['Bölümler', 'Hekimler', 'Binada Yol Bulma', 'Çalışma Saatleri'] },
-      { slug: 'islemler', title: 'HASTA İŞLEMLERİ', x: 850, items: ['Randevu Al', 'Sonuç Sorgula', 'Mobil Uygulama', 'Anlaşmalı Sigortalar'] },
-      { slug: 'yasal', title: 'BİLGİ VE YASAL', x: 1120, items: ['KVKK Aydınlatma Metni', 'Hasta Hakları', 'Çerez Politikası', 'İletişim'] },
-    ];
-    linkCols.forEach((col) => {
-      g.group(`sutun_${col.slug}`, (cg) => {
-        cg.text('baslik', {
-          text: col.title,
-          x: col.x,
-          y: fy + 48,
-          w: 220,
-          size: 10.5,
-          lineHeight: 14,
-          weight: 'bold',
-          family: 'mono',
-          tracking: 40,
-          color: COLORS.inkOnDark,
-        });
-        col.items.forEach((item, i) => {
-          cg.text(`link_${i}`, {
-            text: item,
-            x: col.x,
-            y: fy + 76 + i * 24,
-            w: 220,
-            size: 13,
-            lineHeight: 18,
-            color: COLORS.inkOnDarkMuted,
-          });
-        });
-      }, { opened: false });
-    });
-
-    // Alt cizgi ve telif / KVKK
-    g.line('alt_cizgi', {
-      x1: M,
-      y1: fy + 204.5,
-      x2: R,
-      y2: fy + 204.5,
-      stroke: COLORS.lineOnDark,
-      strokeWidth: 1,
-    });
-    g.text('telif', {
-      text: '© 2026 Akıllı Klinik · Muratpaşa / Antalya',
-      x: M,
-      y: fy + 220,
-      w: 480,
-      size: 12,
-      lineHeight: 18,
-      color: COLORS.inkOnDarkMuted,
-    });
-    g.text('okul_notu', {
-      text: 'KVKK Aydınlatma Metni · Okul projesi için örnek veriler içerir.',
-      x: R - 520,
-      y: fy + 220,
-      w: 520,
-      size: 12,
-      lineHeight: 18,
-      color: COLORS.inkOnDarkMuted,
-      align: 'right',
-    });
-  }, { layerColor: 'gray' });
-
-  cursorY += footerH;
+  cursorY = addWebFooter(doc, cursorY);
   doc.height = Math.round(cursorY);
   return doc;
 }
 
-module.exports = { buildWebDoc };
+module.exports = {
+  WEB_COMPS,
+  clamp,
+  placeFloorBadge,
+  drawSectionTitle,
+  drawBreadcrumb,
+  drawFlatPinTag,
+  drawEmergencyNote,
+  addWebHeader,
+  addWebFooter,
+  buildWebDoc,
+};

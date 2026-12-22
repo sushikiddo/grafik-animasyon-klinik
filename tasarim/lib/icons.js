@@ -218,6 +218,50 @@ const ICON_PATHS = {
     ctx.stroke();
   },
 
+  chevronLeft(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(14.5, 6.5);
+    ctx.lineTo(9, 12);
+    ctx.lineTo(14.5, 17.5);
+    ctx.stroke();
+  },
+
+  chevronDown(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(6.5, 9.5);
+    ctx.lineTo(12, 15);
+    ctx.lineTo(17.5, 9.5);
+    ctx.stroke();
+  },
+
+  menu(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(4, 7);
+    ctx.lineTo(20, 7);
+    ctx.moveTo(4, 12);
+    ctx.lineTo(20, 12);
+    ctx.moveTo(4, 17);
+    ctx.lineTo(20, 17);
+    ctx.stroke();
+  },
+
+  close(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(6, 6);
+    ctx.lineTo(18, 18);
+    ctx.moveTo(18, 6);
+    ctx.lineTo(6, 18);
+    ctx.stroke();
+  },
+
+  check(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(5.5, 12.5);
+    ctx.lineTo(10, 17);
+    ctx.lineTo(18.5, 7.5);
+    ctx.stroke();
+  },
+
   download(ctx) {
     ctx.beginPath();
     ctx.moveTo(12, 4.5);

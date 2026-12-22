@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash, randomUUID } = require('node:crypto');
 const { createCanvas, ImageData } = require('@napi-rs/canvas');
 const { initializeCanvas, writePsdBuffer } = require('ag-psd');
 const { COLORS, hexToRgb } = require('./tokens');
@@ -20,6 +21,9 @@ function assertAsciiName(name) {
   }
   if (!/^[\x20-\x7E]+$/.test(name)) {
     throw new Error(`Katman/grup adi yalniz ASCII karakter icermelidir: "${name}"`);
+  }
+  if (/^layer(?:[ _-]*\d+)?$|(?:^|[ _-])copy(?:[ _-]*\d+)?$/i.test(name)) {
+    throw new Error(`Katman/grup adi ayirt edici olmalidir: "${name}"`);
   }
 }
 
@@ -125,8 +129,10 @@ function measureTextBlock({
 }
 
 class GroupBuilder {
-  constructor(name, { opened = true, layerColor = 'none', opacity = 1 } = {}) {
+  constructor(name, { opened = true, layerColor = 'none', opacity = 1, hidden = false, comps = null } = {},
+    components = new Map()) {
     assertAsciiName(name);
+    this.components = components;
     this.node = {
       name,
       opened,
@@ -134,15 +140,64 @@ class GroupBuilder {
       opacity,
       blendMode: 'pass through',
       children: [],
+      ...(hidden && { hidden }),
+      ...(comps !== null && { visibleIn: [...comps] }),
     };
   }
 
   // Alt grup (katmanlar iceride asagidan yukariya ressam sirasiyla eklenir)
   group(name, fn, opts = {}) {
-    const child = new GroupBuilder(name, opts);
+    const child = new GroupBuilder(name, opts, this.components);
     fn(child);
     this.node.children.push(child.node);
     return child.node;
+  }
+
+  akilli(name, bilesen, { x, y }) {
+    assertAsciiName(name);
+    const { key, w, h, ciz } = bilesen;
+    assertAsciiName(key);
+    if (![w, h].every((size) => Number.isFinite(size) && size > 0)) {
+      throw new Error(`Bilesen olculeri pozitif olmalidir: "${key}"`);
+    }
+
+    if (!this.components.has(key)) {
+      const doc = new DocBuilder(Math.ceil(w), Math.ceil(h), { background: null });
+      doc.section('bilesen', ciz);
+      const { psd, composite } = doc.build();
+      const data = writePsdBuffer(psd, { noBackground: true });
+      const digest = createHash('sha256').update(data).digest();
+      // Icerik tabanli UUID (v8). Ayni ic PSD farkli belgelerde ayni kimligi alir.
+      digest[6] = (digest[6] & 0x0f) | 0x80;
+      digest[8] = (digest[8] & 0x3f) | 0x80;
+      const id = digest.subarray(0, 16).toString('hex')
+        .replace(/^(........)(....)(....)(....)/, '$1-$2-$3-$4-');
+      this.components.set(key, {
+        canvas: composite,
+        file: { id, name: `${key}.psd`, type: '8BPB', creator: '8BIM', data },
+      });
+    }
+    const { canvas, file } = this.components.get(key);
+    const left = Math.round(x);
+    const top = Math.round(y);
+    const right = left + canvas.width;
+    const bottom = top + canvas.height;
+    const layer = {
+      name,
+      left,
+      top,
+      canvas,
+      placedLayer: {
+        id: file.id,
+        placed: randomUUID(),
+        type: 'raster',
+        width: canvas.width,
+        height: canvas.height,
+        transform: [left, top, right, top, right, bottom, left, bottom],
+      },
+    };
+    this.node.children.push(layer);
+    return layer;
   }
 
   // Sinirli boyutta canvas uretip belge koordinatlarinda cizim yapar
@@ -655,13 +710,14 @@ class GroupBuilder {
   }
 }
 
-function drawTree(ctx, children) {
+function drawTree(ctx, children, compId) {
   if (!children) return;
   // ag-psd psdWriter.js: children[0] en alt, children[n-1] en ust (ressam sirasi)
   for (const child of children) {
-    if (child.hidden) continue;
+    const setting = child.comps?.settings.find(({ compList }) => compList.includes(compId));
+    if (setting ? !setting.enabled : child.hidden) continue;
     if (child.children) {
-      drawTree(ctx, child.children);
+      drawTree(ctx, child.children, compId);
     } else if (child.canvas) {
       ctx.save();
       ctx.globalAlpha = child.opacity !== undefined ? child.opacity : 1;
@@ -691,38 +747,35 @@ class DocBuilder {
     this.height = Math.round(height);
     this.background = background;
     this.sections = [];
+    this.components = new Map();
   }
 
   // Bolumler sayfa sirasiyla (yukaridan asagiya) eklenir.
   // PSD panelinde de yukaridan asagiya gorunmesi icin kayitta ters cevrilir;
   // bu yuzden bolumlerin birbiri ustune binmemesi (ya da usttekinin one cikmasi) gerekir.
   section(name, fn, opts = {}) {
-    const grp = new GroupBuilder(name, opts);
+    const grp = new GroupBuilder(name, opts, this.components);
     fn(grp);
     this.sections.push(grp.node);
     return grp.node;
   }
 
-  build() {
-    const bgCanvas = createCanvas(this.width, this.height);
-    const bgCtx = bgCanvas.getContext('2d');
-    bgCtx.fillStyle = this.background;
-    bgCtx.fillRect(0, 0, this.width, this.height);
-
-    const bgLayer = {
-      name: '00_zemin',
-      left: 0,
-      top: 0,
-      canvas: bgCanvas,
-    };
-
+  build({ render = true } = {}) {
     // En altta 00_zemin, ustunde sayfanin en alt bolumunden en ust bolumune dogru
     // (Photoshop/Photopea katman panelinde 01_header en ustte gorunur)
-    const children = [bgLayer, ...this.sections.slice().reverse()];
+    const children = this.sections.slice().reverse();
+    if (this.background !== null) {
+      const canvas = createCanvas(this.width, this.height);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = this.background;
+      ctx.fillRect(0, 0, this.width, this.height);
+      children.unshift({ name: '00_zemin', left: 0, top: 0, canvas });
+    }
 
-    const composite = createCanvas(this.width, this.height);
-    const compCtx = composite.getContext('2d');
-    drawTree(compCtx, children);
+    const composite = render ? createCanvas(this.width, this.height) : undefined;
+    if (composite) drawTree(composite.getContext('2d'), children);
+    const files = [...this.components.values()].map(({ file }) => [file.id, file]);
+    const linkedFiles = [...new Map(files).values()];
 
     const psd = {
       width: this.width,
@@ -743,6 +796,7 @@ class DocBuilder {
       },
       canvas: composite,
       children,
+      ...(linkedFiles.length > 0 && { linkedFiles }),
     };
 
     const stats = countTree(children);
@@ -776,4 +830,5 @@ module.exports = {
   GroupBuilder,
   measureTextBlock,
   assertAsciiName,
+  drawTree,
 };

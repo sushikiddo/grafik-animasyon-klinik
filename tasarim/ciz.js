@@ -3,13 +3,28 @@
 const path = require('node:path');
 const { loadFonts } = require('./lib/fonts');
 const { load3dAssets } = require('./lib/assets3d');
+const { CokluBelge } = require('./lib/cokluBelge');
 const { buildMobileDoc } = require('./mobil');
+const { buildMobilMenuDoc } = require('./mobil-menu');
+const { buildMobilRandevuDoc } = require('./mobil-randevu');
 const { buildWebDoc } = require('./web');
+const { buildKardiyolojiDoc } = require('./web-kardiyoloji');
+const { buildIletisimDoc } = require('./web-iletisim');
 
-function formatSize(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+const WEB_COMPS = ['01_varsayilan', '02_menu_acik', '03_buton_hover', '04_kat_2_secili'];
+
+function saveBelge(outDir, guides, artboards, comps = []) {
+  const belge = new CokluBelge({ guides, comps });
+  const jpgler = {};
+  for (const [ad, doc, jpg] of artboards) {
+    belge.artboard(ad, doc);
+    jpgler[ad] = path.join(outDir, jpg);
+  }
+  belge.save({
+    psdPath: path.join(outDir, `${guides}.psd`),
+    jpgler,
+    compJpgler: Object.fromEntries(comps.map((ad) => [ad, path.join(outDir, `web-comp-${ad}.jpg`)])),
+  });
 }
 
 async function main() {
@@ -38,30 +53,21 @@ async function main() {
     `${missingKeys.length ? ` | yer tutucu [${missingKeys.join(', ')}]` : ''}`
   );
 
-  // 1. Mobil ana ekran (webdeki telefon cercevesi ayni ciktiyi kullanir)
-  console.log('Mobil ana ekran ciziliyor (390x844)...');
+  console.log('Mobil ekranlar ciziliyor (390x844)...');
   const mobileDoc = buildMobileDoc(assets3d);
-  const mobilePsd = path.join(outDir, 'mobil-anasayfa.psd');
-  const mobilePng = path.join(outDir, 'mobil-anasayfa.png');
-  const mobileRes = mobileDoc.save(mobilePsd, mobilePng);
-  console.log(
-    `  -> mobil-anasayfa.psd (${formatSize(mobileRes.psdBytes)}), ` +
-    `mobil-anasayfa.png (${formatSize(mobileRes.pngBytes)}) | ` +
-    `${mobileRes.stats.groups} grup, ${mobileRes.stats.layers} katman (${mobileRes.stats.textLayers} metin)`
-  );
+  const { composite: mobilOnizleme } = mobileDoc.build();
+  saveBelge(outDir, 'mobil', [
+    ['mobil_ana_ekran', mobileDoc, 'mobil-ekran1.jpg'],
+    ['mobil_acik_menu', buildMobilMenuDoc(assets3d), 'mobil-ekran2.jpg'],
+    ['mobil_randevu_detayi', buildMobilRandevuDoc(assets3d), 'mobil-ekran3.jpg'],
+  ]);
 
-  // 2. Web ana sayfa (1440 px genislik, yukseklik icerige gore)
-  console.log('Web ana sayfa ciziliyor (1440px)...');
-  const webDoc = buildWebDoc(mobileRes.composite, assets3d);
-  const webPsd = path.join(outDir, 'web-anasayfa.psd');
-  const webPng = path.join(outDir, 'web-anasayfa.png');
-  const webRes = webDoc.save(webPsd, webPng);
-  console.log(
-    `  -> web-anasayfa.psd (${formatSize(webRes.psdBytes)}), ` +
-    `web-anasayfa.png (${formatSize(webRes.pngBytes)}) | ` +
-    `${webRes.width}x${webRes.height} | ` +
-    `${webRes.stats.groups} grup, ${webRes.stats.layers} katman (${webRes.stats.textLayers} metin)`
-  );
+  console.log('Web sayfalari ciziliyor (1440 px)...');
+  saveBelge(outDir, 'web', [
+    ['web_ana_sayfa', buildWebDoc(mobilOnizleme, assets3d), 'web-anasayfa.jpg'],
+    ['web_kardiyoloji', buildKardiyolojiDoc(assets3d), 'web-icsayfa1.jpg'],
+    ['web_iletisim', buildIletisimDoc(assets3d), 'web-icsayfa2.jpg'],
+  ], WEB_COMPS);
 
   console.log(`Tamamlandi. Ciktilar: ${outDir}`);
 }

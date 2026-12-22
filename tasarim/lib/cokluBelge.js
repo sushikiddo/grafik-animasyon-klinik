@@ -1,0 +1,167 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { createCanvas } = require('@napi-rs/canvas');
+const { writePsdBuffer, LayerCompCapturedInfo } = require('ag-psd');
+const { assertAsciiName, drawTree } = require('./doc');
+
+const ARTBOARD_GAP = 100;
+const GUIDE_LAYOUTS = {
+  web: { columns: 12, margin: 80, gutter: 24 },
+  mobil: { columns: 4, margin: 20, gutter: 16 },
+};
+
+function shiftLayer(source, x, compList) {
+  const { visibleIn, ...layer } = source;
+  if (layer.left !== undefined) layer.left += x;
+  if (layer.right !== undefined) layer.right += x;
+  if (layer.text) {
+    const transform = [...layer.text.transform];
+    transform[4] += x;
+    layer.text = { ...layer.text, transform };
+  }
+  if (layer.placedLayer) {
+    const placed = layer.placedLayer;
+    const shift = (transform) => transform.map((value, index) => index % 2 === 0 ? value + x : value);
+    layer.placedLayer = {
+      ...placed,
+      transform: shift(placed.transform),
+      ...(placed.nonAffineTransform && { nonAffineTransform: shift(placed.nonAffineTransform) }),
+    };
+  }
+  if (visibleIn && compList.length > 0) {
+    for (const name of visibleIn) {
+      if (!compList.some((comp) => comp.name === name)) {
+        throw new Error(`"${layer.name}" grubu tanimsiz comp kullaniyor: "${name}"`);
+      }
+    }
+    layer.comps = {
+      settings: compList.map(({ id, name }) => ({
+        compList: [id],
+        enabled: visibleIn.includes(name),
+      })),
+    };
+    layer.hidden = !layer.comps.settings[0].enabled;
+  }
+  if (layer.children) layer.children = layer.children.map((child) => shiftLayer(child, x, compList));
+  return layer;
+}
+
+function boardGuides({ left, right }, { columns, margin, gutter }) {
+  const columnWidth = (right - left - 2 * margin - (columns - 1) * gutter) / columns;
+  if (columnWidth <= 0) throw new Error('Artboard, kolon kilavuzu icin yeterince genis degil.');
+  return Array.from({ length: columns }, (_, index) => {
+    const start = left + margin + index * (columnWidth + gutter);
+    return [start, start + columnWidth];
+  }).flat().map((location) => ({ location, direction: 'vertical' }));
+}
+
+function renderArtboard(artboard, compId) {
+  const { left, top, right, bottom } = artboard.artboard.rect;
+  const canvas = createCanvas(right - left, bottom - top);
+  const ctx = canvas.getContext('2d');
+  ctx.translate(-left, -top);
+  drawTree(ctx, artboard.children, compId);
+  return canvas;
+}
+
+function writeOutput(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, data);
+}
+
+class CokluBelge {
+  constructor({ guides, comps = [] }) {
+    if (!Object.hasOwn(GUIDE_LAYOUTS, guides)) throw new Error(`Gecersiz kilavuz turu: "${guides}"`);
+    this.guideLayout = GUIDE_LAYOUTS[guides];
+    this.compList = comps.map((name, index) => {
+      assertAsciiName(name);
+      return { name, id: index + 1, capturedInfo: LayerCompCapturedInfo.Visibility };
+    });
+    if (new Set(comps).size !== comps.length) throw new Error('Comp adlari benzersiz olmalidir.');
+    this.boards = new Map();
+  }
+
+  // guides verilirse bu artboard belgenin genel kolon duzeni yerine onu kullanir
+  artboard(name, docBuilder, { guides = null } = {}) {
+    if (guides && !Object.hasOwn(GUIDE_LAYOUTS, guides)) throw new Error(`Gecersiz kilavuz turu: "${guides}"`);
+    assertAsciiName(name);
+    if (this.boards.has(name)) throw new Error(`Artboard adi zaten var: "${name}"`);
+    this.boards.set(name, { builder: docBuilder, layout: guides ? GUIDE_LAYOUTS[guides] : this.guideLayout });
+  }
+
+  save({ psdPath, jpgler = {}, compJpgler = {} }) {
+    if (this.boards.size === 0) throw new Error('Belge en az bir artboard icermelidir.');
+    for (const name of Object.keys(jpgler)) {
+      if (!this.boards.has(name)) throw new Error(`JPG icin artboard bulunamadi: "${name}"`);
+    }
+    for (const name of Object.keys(compJpgler)) {
+      if (!this.compList.some((comp) => comp.name === name)) {
+        throw new Error(`JPG icin comp bulunamadi: "${name}"`);
+      }
+    }
+
+    const guides = [];
+    const linkedFiles = new Map();
+    const artboards = [];
+    let imageResources;
+    let x = 0;
+    let height = 0;
+    for (const [name, { builder, layout }] of this.boards) {
+      const { psd } = builder.build({ render: false });
+      imageResources ??= psd.imageResources;
+      const rect = { left: x, top: 0, right: x + psd.width, bottom: psd.height };
+      const board = boardGuides(rect, layout);
+      const guideIndices = board.map((_, index) => guides.length + index);
+      guides.push(...board);
+      for (const file of psd.linkedFiles ?? []) linkedFiles.set(file.id, file);
+      artboards.push({
+        name,
+        opened: true,
+        blendMode: 'pass through',
+        artboard: { rect, guideIndices },
+        children: psd.children.map((child) => shiftLayer(child, x, this.compList)),
+      });
+      x = rect.right + ARTBOARD_GAP;
+      height = Math.max(height, psd.height);
+    }
+    const firstComp = this.compList[0]?.id;
+    const width = x - ARTBOARD_GAP;
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    const jpgs = new Map();
+    for (const artboard of artboards) {
+      const preview = renderArtboard(artboard, firstComp);
+      ctx.drawImage(preview, artboard.artboard.rect.left, artboard.artboard.rect.top);
+      if (Object.hasOwn(jpgler, artboard.name)) {
+        jpgs.set(jpgler[artboard.name], preview.toBuffer('image/jpeg', 92));
+      }
+    }
+    for (const { name, id } of this.compList) {
+      if (Object.hasOwn(compJpgler, name)) {
+        const preview = renderArtboard(artboards[0], id);
+        jpgs.set(compJpgler[name], preview.toBuffer('image/jpeg', 92));
+      }
+    }
+    const psd = {
+      width,
+      height,
+      canvas,
+      children: artboards.reverse(),
+      artboards: { count: artboards.length },
+      linkedFiles: [...linkedFiles.values()],
+      imageResources: {
+        ...imageResources,
+        gridAndGuidesInformation: { guides },
+        ...(this.compList.length > 0 && {
+          layerComps: { list: this.compList, lastApplied: firstComp },
+        }),
+      },
+    };
+    writeOutput(psdPath, writePsdBuffer(psd, { noBackground: true }));
+    for (const [jpgPath, jpg] of jpgs) writeOutput(jpgPath, jpg);
+  }
+}
+
+module.exports = { CokluBelge };

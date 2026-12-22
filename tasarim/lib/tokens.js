@@ -16,7 +16,7 @@ const COLORS = {
   inkSecondary: '#5B5F5C', // Ikincil metin (~5.8:1 kontrast #F4F1EA uzerinde)
   inkSubtle: '#8B8D89',    // Yalniz kucuk ayirici/tire glifleri (PSD metin katmani duz renk ister)
   inkOnDark: '#F4F1EA',
-  inkOnDarkMuted: '#B8B5AE', // #F4F1EA'nin #1C1F1E uzerinde ~%72 karisimi (duz hex, Photopea uyumlu)
+  inkOnDarkMuted: '#B8B5AE', // #F4F1EA'nin #1C1F1E uzerinde ~%72 karisimi (duz hex)
 
   // Ince cizgiler (#1C1F1E %15-%25 ve guclu ayirici)
   line: 'rgba(28, 31, 30, 0.16)',

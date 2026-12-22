@@ -19,7 +19,7 @@ function gorunurluk(layer) {
   return layer.comps.settings.map(({ enabled }) => (son = enabled ?? son));
 }
 
-// 4'un kati olmayan comp kaydi Photopea'da dosyanin acilmasini engeller
+// 4'un kati olmayan comp kaydi dosyanin acilmasini engeller
 function compKayitUzunluklari(buffer) {
   const uzunluklar = [];
   for (let i = buffer.indexOf('8BIMcmls'); i >= 0; i = buffer.indexOf('8BIMcmls', i + 1)) {
@@ -154,7 +154,7 @@ test('web ve mobil PSD yapilari, ortak Smart Object ve comp JPG gorunumleri', as
   }
 
   const uzunluklar = compKayitUzunluklari(fs.readFileSync(webPath));
-  // Grup sonu ayraclari da kayit tasir; yoksa Photopea'da comp gecisi calismaz
+  // Grup sonu ayraclari da kayit tasir; yoksa comp gecisi calismaz
   assert.equal(uzunluklar.length, hepsi.length + hepsi.filter(({ children }) => children).length);
   assert.ok(uzunluklar.every((uzunluk) => uzunluk % 4 === 0), uzunluklar.join());
 

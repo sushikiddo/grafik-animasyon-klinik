@@ -10,6 +10,7 @@ const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const { createCanvas, loadImage, ImageData } = require('@napi-rs/canvas');
 const { initializeCanvas, writePsdBuffer } = require('ag-psd');
+const { Plan } = require('./lib/psPlan');
 
 initializeCanvas(createCanvas, (w, h) => new ImageData(w, h));
 
@@ -90,6 +91,8 @@ async function main() {
   const [sahneKlasoru, ciktiKlasoru] = process.argv.slice(2).map((p) => path.resolve(p));
   if (!sahneKlasoru || !ciktiKlasoru) throw new Error('Kullanim: node tasarim/mockup.js <sahneKlasoru> <ciktiKlasoru>');
 
+  const plan = new Plan(path.join(ciktiKlasoru, 'ps', 'mockup'));
+  const panolar = [];
   const artboards = [];
   const linkedFiles = [];
   const parcalar = [];
@@ -119,6 +122,18 @@ async function main() {
     const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20, 32)].join('-');
     linkedFiles.push({ id, name: `${s.ekranAdi}.psb`, type: '8BPB', creator: '8BIM', data: new Uint8Array(ic) });
 
+    const ekranPlani = [{ ad: 'ekran_goruntusu', ...plan.piksel({ canvas: ekran, left: 0, top: 0 }, 0), o: 1 }];
+    plan.bilesenler.set(id, { ad: s.ekranAdi, w: s.w, h: s.h, agac: ekranPlani });
+    panolar.push({
+      ad: s.ad, x: x0, w: W, h: H,
+      agac: [
+        { ad: 'sahne_render', ...plan.piksel({ canvas: sahne, left: 0, top: 0 }, x0), o: 1 },
+        {
+          ad: s.cihaz, t: 'g', o: 1,
+          c: [{ ad: s.ekranAdi, t: 's', k: id, o: 1, x: x0 + Math.round((W - s.w) / 2), y: Math.round((H - s.h) / 2), q: kose.map(([x, y]) => [x + x0, y]) }],
+        },
+      ],
+    });
     const { tuval, sol, ust } = perspektif(ekran, kose);
     const dortgen = kose.flatMap(([x, y]) => [x + x0, y]);
     artboards.push({
@@ -152,6 +167,9 @@ async function main() {
   }
 
   const width = x0 - ARALIK;
+  plan.yaz({
+    ad: 'mockup', w: width, h: yukseklik, artboard: true, panolar, jpgler: SAHNELER.map((s, i) => ({ ad: s.jpg, pano: i })),
+  });
   const canvas = createCanvas(width, yukseklik);
   for (const [c, x] of parcalar) canvas.getContext('2d').drawImage(c, x, 0);
   const psd = writePsdBuffer({
@@ -159,8 +177,9 @@ async function main() {
     imageResources: COZUNURLUK, linkedFiles, artboards: { count: artboards.length },
     children: artboards.reverse(),
   }, { noBackground: true });
-  fs.writeFileSync(path.join(ciktiKlasoru, 'mockup.psd'), psd);
-  console.log(`mockup.psd ${(psd.length / 1048576).toFixed(1)} MB, ${width}x${yukseklik}`);
+  // Photoshop kurulumu perspektifli katmanlari buradan alir; teslim edilen mockup.psd'yi kur.jsx yazar
+  fs.writeFileSync(path.join(plan.klasor, 'perspektif.psd'), psd);
+  console.log(`perspektif.psd ${(psd.length / 1048576).toFixed(1)} MB, ${width}x${yukseklik}`);
 }
 
 main().catch((e) => { console.error('HATA:', e.message); process.exitCode = 1; });

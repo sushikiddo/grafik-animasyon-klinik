@@ -5,6 +5,7 @@ const path = require('node:path');
 const { createCanvas } = require('@napi-rs/canvas');
 const { writePsdBuffer, LayerCompCapturedInfo, SectionDividerType } = require('ag-psd');
 const { assertAsciiName, drawTree } = require('./doc');
+const { Plan } = require('./psPlan');
 
 const ARTBOARD_GAP = 100;
 const GUIDE_LAYOUTS = {
@@ -71,7 +72,7 @@ function writeOutput(filePath, data) {
   fs.writeFileSync(filePath, data);
 }
 
-// Photoshop bu kaydin uzunlugunu 4 bayta tamamlar, ag-psd 2 bayta; 4'un kati olmayan kayit Photopea'da
+// Photoshop bu kaydin uzunlugunu 4 bayta tamamlar, ag-psd 2 bayta; 4'un kati olmayan kayit
 // dosyanin acilmasini engeller. Kayit uzunlugu (origFXRefPoint ile) 147 + 49 * kayit + 13 * yazilan
 // "enabled" bayttir. "enabled" yazilmayan kayit oncekinin degerini surdurdugu icin, ilk kayit ve
 // degisimler disindakilerden uzunlugu tutturacak kadari yazilir.
@@ -101,7 +102,7 @@ function compKaydi(durum, compList) {
 }
 
 // Photoshop kimlik ve comp kaydini grup sonu ayraclari dahil her katmanda tutar. ag-psd ayraclari
-// kayitsiz yazar ve Photopea'da comp gecisi orada durur; bu yuzden agaci, dosyadaki sirali haline
+// kayitsiz yazar ve comp gecisi orada durur; bu yuzden agaci, dosyadaki sirali haline
 // (ayrac, icerik, grup) burada aciyoruz.
 function compKayitliKatmanlar(artboards, compList) {
   let sonKimlik = 1;
@@ -154,6 +155,9 @@ class CokluBelge {
       }
     }
 
+    const ad = path.basename(psdPath, '.psd');
+    const plan = new Plan(path.join(path.dirname(psdPath), 'ps', ad));
+    const panolar = [];
     const guides = [];
     const linkedFiles = new Map();
     const artboards = [];
@@ -165,6 +169,10 @@ class CokluBelge {
       imageResources ??= psd.imageResources;
       const rect = { left: x, top: 0, right: x + psd.width, bottom: psd.height };
       const board = boardGuides(rect, layout);
+      panolar.push({
+        ad: name, x, w: psd.width, h: psd.height, kilavuz: board.map(({ location }) => location),
+        agac: plan.agac(psd.children, x, builder.components),
+      });
       const guideIndices = board.map((_, index) => guides.length + index);
       guides.push(...board);
       for (const file of psd.linkedFiles ?? []) linkedFiles.set(file.id, file);
@@ -184,6 +192,19 @@ class CokluBelge {
     }
     const firstComp = this.compList[0]?.id;
     const width = x - ARTBOARD_GAP;
+    const sira = [...this.boards.keys()];
+    plan.yaz({
+      ad,
+      w: width,
+      h: height,
+      artboard: true,
+      panolar,
+      comps: this.compList.map(({ name }) => name),
+      jpgler: [
+        ...Object.entries(jpgler).map(([name, yol]) => ({ ad: path.basename(yol), pano: sira.indexOf(name) })),
+        ...Object.entries(compJpgler).map(([name, yol]) => ({ ad: path.basename(yol), pano: 0, comp: name })),
+      ],
+    });
     const canvas = createCanvas(width, height);
     const ctx = canvas.getContext('2d');
     const jpgs = new Map();

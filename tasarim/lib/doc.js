@@ -8,6 +8,7 @@ const { initializeCanvas, writePsdBuffer } = require('ag-psd');
 const { COLORS, hexToRgb } = require('./tokens');
 const { getFont } = require('./fonts');
 const { traceRoundRect, drawIcon, drawLogoMark } = require('./icons');
+const { Plan } = require('./psPlan');
 
 // ag-psd'ye @napi-rs/canvas ureticilerini tanit
 initializeCanvas(createCanvas, (width, height) => new ImageData(width, height));
@@ -174,6 +175,7 @@ class GroupBuilder {
         .replace(/^(........)(....)(....)(....)/, '$1-$2-$3-$4-');
       this.components.set(key, {
         canvas: composite,
+        psd,
         file: { id, name: `${key}.psd`, type: '8BPB', creator: '8BIM', data },
       });
     }
@@ -187,6 +189,7 @@ class GroupBuilder {
       left,
       top,
       canvas,
+      cizim: { tip: 'bilesen', key },
       placedLayer: {
         id: file.id,
         placed: randomUUID(),
@@ -201,7 +204,8 @@ class GroupBuilder {
   }
 
   // Sinirli boyutta canvas uretip belge koordinatlarinda cizim yapar
-  custom(name, { x, y, w, h, pad = 2 }, drawFn, { opacity = 1 } = {}) {
+  // cizim: Photoshop'ta yerel katman olarak kurmak icin oge tarifi (lib/psPlan.js); yoksa piksel katmani olur
+  custom(name, { x, y, w, h, pad = 2 }, drawFn, { opacity = 1, cizim = null } = {}) {
     assertAsciiName(name);
     const padL = typeof pad === 'number' ? pad : pad.left || 0;
     const padT = typeof pad === 'number' ? pad : pad.top || 0;
@@ -228,6 +232,7 @@ class GroupBuilder {
       top,
       canvas,
       ...(opacity < 1 ? { opacity } : {}),
+      ...(cizim && { cizim }),
     };
     this.node.children.push(layer);
     return layer;
@@ -287,7 +292,7 @@ class GroupBuilder {
         ctx.stroke();
         ctx.restore();
       }
-    }, { opacity });
+    }, { opacity, cizim: shadow ? null : { tip: 'kutu', x, y, w, h, r, fill, stroke, strokeWidth, dash } });
   }
 
   circle(name, {
@@ -329,7 +334,7 @@ class GroupBuilder {
       ctx.lineCap = cap;
       if (dash) ctx.setLineDash(dash);
       ctx.stroke();
-    }, { opacity });
+    }, { opacity, cizim: { tip: 'cizgi', points: [[x1, y1], [x2, y2]], stroke, strokeWidth, dash, cap, join: 'miter' } });
   }
 
   polyline(name, {
@@ -369,7 +374,7 @@ class GroupBuilder {
       ctx.lineJoin = join;
       if (dash) ctx.setLineDash(dash);
       ctx.stroke();
-    }, { opacity });
+    }, { opacity, cizim: { tip: 'cizgi', points, stroke, strokeWidth, dash, cap, join } });
   }
 
   icon(name, { icon, x, y, size = 20, color = COLORS.ink, strokeWidth = 1.5, filled, opacity = 1 }) {
@@ -501,6 +506,9 @@ class GroupBuilder {
         paragraphStyle: {
           justification: align,
         },
+      },
+      cizim: {
+        tip: 'yazi', metin: m.lines, x: anchorX, y: firstBaselineY, size, lineHeight, font: m.font.psName, color, align, tracking,
       },
       ...(opacity < 1 ? { opacity } : {}),
     };
@@ -762,14 +770,17 @@ class DocBuilder {
 
   build({ render = true } = {}) {
     // En altta 00_zemin, ustunde sayfanin en alt bolumunden en ust bolumune dogru
-    // (Photoshop/Photopea katman panelinde 01_header en ustte gorunur)
+    // (Photoshop katman panelinde 01_header en ustte gorunur)
     const children = this.sections.slice().reverse();
     if (this.background !== null) {
       const canvas = createCanvas(this.width, this.height);
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = this.background;
       ctx.fillRect(0, 0, this.width, this.height);
-      children.unshift({ name: '00_zemin', left: 0, top: 0, canvas });
+      children.unshift({
+        name: '00_zemin', left: 0, top: 0, canvas,
+        cizim: { tip: 'kutu', x: 0, y: 0, w: this.width, h: this.height, r: 0, fill: this.background },
+      });
     }
 
     const composite = render ? createCanvas(this.width, this.height) : undefined;
@@ -813,6 +824,16 @@ class DocBuilder {
 
     const psdBuffer = writePsdBuffer(psd, { noBackground: true });
     fs.writeFileSync(psdPath, psdBuffer);
+
+    const ad = path.basename(psdPath, '.psd');
+    const plan = new Plan(path.join(path.dirname(psdPath), 'ps', ad));
+    plan.yaz({
+      ad,
+      w: this.width,
+      h: this.height,
+      panolar: [{ x: 0, w: this.width, h: this.height, agac: plan.agac(psd.children, 0, this.components) }],
+      jpgler: [{ ad: `${ad}.jpg`, pano: 0 }],
+    });
 
     return {
       width: this.width,

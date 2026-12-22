@@ -1,6 +1,0 @@
-<!DOCTYPE html><meta charset=utf-8><title>goster</title><style>body{margin:0;overflow:hidden}iframe{border:0;width:100vw;height:100vh}</style>
-<iframe id=p src="https://www.photopea.com/#%7B%22environment%22%3A%7B%22lang%22%3A%22en%22%7D%7D"></iframe>
-<script>let s=0;const O='https://www.photopea.com',f=new URLSearchParams(location.search).get('f');addEventListener('message',async e=>{if(e.origin!==O||e.data!=='done')return;s++;
-if(s===1)p.contentWindow.postMessage(await(await fetch(f)).arrayBuffer(),O);
-else if(s===2)p.contentWindow.postMessage('app.activeDocument.name='+JSON.stringify(f.replace('.psd',''))+';var a=app.activeDocument.layers;for(var i=0;i<a.length;i++){var L=a[i].layers||[];for(var j=0;j<L.length;j++){try{L[j].opened=false}catch(e){}}}',O);
-else document.title='hazir'})</script>

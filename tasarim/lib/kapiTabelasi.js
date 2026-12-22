@@ -23,7 +23,7 @@ function kapiTabelasiBileseni({ kat, oda, w = 85, h = w }) {
   const padX = Math.max(8, Math.round(width * 0.13));
   const topPad = Math.max(6, Math.round(height * 0.08));
   const codeH = Math.round(height * 0.22);
-  const codeSize = Math.max(11, Math.round(base * 0.135));
+  const codeSize = Math.max(12, Math.round(base * 0.135));
   const divY = topPad + codeH + Math.round(height * 0.03);
   const roomTop = divY + Math.round(height * 0.05);
   const bottomPad = Math.max(6, Math.round(height * 0.07));

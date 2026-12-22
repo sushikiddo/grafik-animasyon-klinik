@@ -700,7 +700,7 @@ class GroupBuilder {
         x,
         y: startY + iconSize + 26,
         w,
-        size: 11.5,
+        size: 12,
         lineHeight: 16,
         weight: 'regular',
         color: COLORS.inkSecondary,

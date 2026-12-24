@@ -1,0 +1,4 @@
+# Repo bir Photoshop tasarim projesi: yardimci betikler dil cubuguna girmesin
+*.js linguist-detectable=false
+*.jsx linguist-detectable=false
+*.py linguist-detectable=false

@@ -21,6 +21,11 @@ PSD'ler büyük olduğu için bu repoda tutulmuyor.
 
 ![web.psd katman yapısı](gorseller/web-katman_yapisi.jpg)
 
+## Programlar ve yazı tipleri
+
+- Adobe Photoshop (arayüz, stil rehberi, mockup), Blender (bina modeli ve mockup sahneleri)
+- Bahnschrift, Segoe UI, Consolas
+
 ## Klasörler
 
 - `tasarim/`: yerleşim ölçüleri ve katmanları Photoshop'ta kuran betikler (`tasarim/ps/kur.jsx`, ExtendScript)

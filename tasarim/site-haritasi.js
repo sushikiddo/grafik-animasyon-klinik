@@ -199,7 +199,7 @@ function buildSiteHaritasiDoc() {
     const cy = vennY + 144;
     const r = 74;
     const circles = [
-      { x: cx, y: cy - 42, fill: 'rgba(28, 31, 30, 0.05)' },
+      { x: cx, y: cy - 42, fill: 'rgba(18, 55, 42, 0.05)' },
       { x: cx - 48, y: cy + 32, fill: 'rgba(44, 93, 138, 0.06)' },
       { x: cx + 48, y: cy + 32, fill: 'rgba(47, 107, 79, 0.06)' },
     ];

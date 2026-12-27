@@ -27,6 +27,7 @@ function buildMobilMenuDoc(assets3d = null) {
   // 02. MENU UST BAR (40..98) — ortak logo (36 px) + 44x44 kapat dugmesi
   // -------------------------------------------------------------------------
   doc.section('02_menu_ust_bar', (g) => {
+    g.rect('zemin_pembe', { x: 0, y: 40, w: W, h: 59, fill: COLORS.hero });
     g.akilli('logo_isareti', logo({ size: 36, ters: false }), { x: M, y: 50 });
     g.text('logo_yazisi', {
       text: CLINIC.name,

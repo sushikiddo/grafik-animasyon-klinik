@@ -1,16 +1,20 @@
-"""Gercek Photoshop'ta PSD'leri gezerek ekran kaydi alir (Windows, 1920x1080 ana ekran, etkilesimli oturum).
+"""Gercek Photoshop'ta PSD'leri gezerek ekran kaydi alir (Windows, 1920x1080, etkilesimli oturum).
 
 Cikti klasorunde imlec.png durur (videoya islenen fare imleci).
 
 py -3 kayit.py <psd klasoru> <sureler.json> <cikti klasoru> [sahne ...]
-Fareyi gercekten oynatir: kayit surerken bilgisayar kullanilmaz. Fare sol ust koseye itilirse kayit durur.
-Photoshop acik ve ekrani kaplamis olmali; Renk ve Ozellikler panelleri kapali, Katman Kompozisyonlari paneli dock'ta.
+Ekran: KAYIT_EKRAN=1 ikinci ekran (x 1920'den baslar), verilmezse ana ekran. Koordinatlar hep o ekranin icindedir.
+Imlec sanaldir, videoya sonradan islenir. Gercek fare yalniz panel tiklamalarinda bir anligina gidip yerine doner.
+Durdurmak icin cikti klasorune DUR adli dosya koyulur.
+Photoshop o ekranda acik ve ekrani kaplamis olmali; Renk ve Ozellikler panelleri kapali, Katman Kompozisyonlari paneli dock'ta.
 """
-import base64, ctypes, ctypes.wintypes, json, math, subprocess, sys, threading, time
+import base64, ctypes, ctypes.wintypes, json, os, subprocess, sys, threading, time
 from pathlib import Path
 
 PSD, SURELER, CIKTI = Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text()), Path(sys.argv[3])
 U = ctypes.windll.user32; U.SetProcessDPIAware()
+EKRAN = int(os.environ.get('KAYIT_EKRAN', 0)); OX = 1920 * EKRAN
+PROFIL = os.environ['KAYIT_PROFIL']          # kayit ekraninin renk profili adi
 YAVAS = 2      # sahne bu kat yavas oynanip hizlandirilir: Photoshop'un cizim hizi videoda iki katina cikar
 SOL, UST, SAG, ALT = 40, 88, 1516, 1022           # Photoshop tuval alani (ekran pikseli)
 MX, MY = (SOL + SAG) / 2, (UST + ALT) / 2
@@ -45,7 +49,7 @@ def fare_yeri():
 
 class Sahne:
     def __init__(s, ps, psd, kilavuz=False, isit=()):
-        s.ps = ps; s.iz = []
+        s.ps = ps; s.iz = []; s.f = (700, 960)
         if ps('app.documents.length?app.activeDocument.name:""') != f'{psd}.psd':
             ps('while(app.documents.length)app.activeDocument.close(SaveOptions.DONOTSAVECHANGES);app.open(File("%s"));' % (PSD / f'{psd}.psd').as_posix())
             time.sleep(1)
@@ -60,15 +64,15 @@ class Sahne:
         s.gor(); ps('app.refresh()'); s.konum(700, 960)
 
     def prova(s):
-        """Gorunum > Prova Ayari > Monitor RGB: dosyadaki renkler ekrana aynen gelir"""
-        for x, y in ((377, 12), (420, 34), (592, 225)): s.tik(x, y, .2)
+        """Dosyadaki renkler ekrana aynen gelsin: acik belgeye ekranin kendi profili atanir (diskteki PSD'ye yazilmaz)."""
+        s.ps('app.activeDocument.colorProfileName="%s"' % PROFIL)
 
     def gor(s): s.ps('M(%.2f,%.2f,%.5f)' % (s.x, s.y, s.z))
 
     def basla(s, ad):
         s.ad, s.sure = ad, SURELER[ad]; s.dosya = CIKTI / f'_{ad}.mp4'; time.sleep(1)
         # ddagrab siyah-beyaz imlecleri beyaz kutu cizer; fare yeri kaydedilip imlec sonradan islenir
-        s.ff = subprocess.Popen(['ffmpeg', '-hide_banner', '-y', '-filter_complex', 'ddagrab=output_idx=0:framerate=60:draw_mouse=0,hwdownload,format=bgra',
+        s.ff = subprocess.Popen(['ffmpeg', '-hide_banner', '-y', '-filter_complex', 'ddagrab=output_idx=%d:framerate=60:draw_mouse=0,hwdownload,format=bgra' % EKRAN,
                                  '-c:v', 'h264_nvenc', '-preset', 'p4', '-qp', '12', '-pix_fmt', 'yuv420p', '-progress', 'pipe:1', '-stats_period', '0.1', str(s.dosya)],
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, creationflags=0x08000000); Sahne.acik = s.ff
         # kaydin baslangic ani: ilk ilerleme satirindaki sure geri sayilir
@@ -76,13 +80,13 @@ class Sahne:
             if l.startswith('out_time_us=') and l[12:].strip().isdigit() and int(l[12:]) > 300000:
                 s.bas = time.time() - int(l[12:]) / 1e6; break
         threading.Thread(target=lambda: [None for _ in s.ff.stdout], daemon=True).start()
-        s.t0 = time.time(); s.iz = [(s.t0, *fare_yeri())]
+        s.t0 = time.time(); s.iz = [(s.t0, *s.f)]
 
     def bek(s, sn):
         """sn: videodaki sure"""
         son = time.time() + sn * YAVAS
         while (k := son - time.time()) > 0:
-            if fare_yeri() == (0, 0): s.ff.communicate('q'); raise SystemExit('Fare sol ust koseye itildi, kayit durduruldu.')
+            if (CIKTI / 'DUR').exists(): s.ff.communicate('q'); raise SystemExit('DUR dosyasi bulundu, kayit durduruldu.')
             time.sleep(min(k, 0.05))
 
     def an(s, oran):
@@ -106,46 +110,39 @@ class Sahne:
         s.dosya.unlink(); print(f'{s.ad}: {s.sure:.1f} sn', flush=True)
 
     # --- fare
-    def konum(s, x, y, goster=True):
-        U.SetCursorPos(round(x), round(y)); s.iz.append((time.time(), round(x), round(y)) if goster else (time.time(), -99, -99))
+    def konum(s, x, y):
+        s.f = (round(x), round(y)); s.iz.append((time.time(), *s.f))
 
     def git(s, x, y, sn=0.7):
-        x0, y0 = fare_yeri(); t = time.time()
+        x0, y0 = s.f; t = time.time()
         while (u := (time.time() - t) / (sn * YAVAS)) < 1:
             e = u * u * (3 - 2 * u); s.konum(x0 + (x - x0) * e, y0 + (y - y0) * e); time.sleep(0.008)
         s.konum(x, y)
 
     def tik(s, x, y, sn=0.7):
-        s.git(x, y, sn); time.sleep(.2); U.mouse_event(2, 0, 0, 0, 0); time.sleep(0.08); U.mouse_event(4, 0, 0, 0, 0); time.sleep(.5)
+        s.git(x, y, sn); time.sleep(.2); geri, on = fare_yeri(), U.GetForegroundWindow()
+        U.SetCursorPos(OX + round(x), round(y)); time.sleep(.05); U.mouse_event(2, 0, 0, 0, 0); time.sleep(0.08); U.mouse_event(4, 0, 0, 0, 0); time.sleep(.05)
+        U.SetCursorPos(*geri); time.sleep(.45); U.SetForegroundWindow(on)
 
     def isaret(s, dx, dy, sn=0.8): s.git(MX + (dx - s.x) * s.z, MY + (dy - s.y) * s.z, sn)
 
     # --- gorunum
     def yakin(s, dx, dy, z, sn=1.6):
-        """Belgedeki (dx,dy) noktasini tuvalin ortasina, z olcegine getirir. Olcek degismiyorsa sayfa boslukla suruklenir."""
-        if abs(z / s.z - 1) < 0.01: return s.surukle((dx - s.x) * s.z, (dy - s.y) * s.z, sn)
+        """Belgedeki (dx,dy) noktasini tuvalin ortasina, z olcegine getirir. """
+        if abs(z / s.z - 1) < 0.01: z = s.z
         x0, y0, z0, u, t = s.x, s.y, s.z, 0, time.time()
         while True:
             u, t = min(1, u + min(.04, (time.time() - t) / (sn * YAVAS))), time.time(); e = u * u * (3 - 2 * u); s.z = z0 * (z / z0) ** e
-            k = (1 / z0 - 1 / s.z) / (1 / z0 - 1 / z)   # hedef nokta ekranda duz ilerler
+            k = e if z == z0 else (1 / z0 - 1 / s.z) / (1 / z0 - 1 / z)   # hedef nokta ekranda duz ilerler
             s.x, s.y = x0 + (dx - x0) * k, y0 + (dy - y0) * k; s.gor()
             if u >= 1: break
 
-    def surukle(s, px, py, sn):
-        """Sayfayi bosluk tusu + fareyle ekranda (px,py) piksel kaydirir; uzun yol esit parcalara bolunur."""
-        n = max(1, math.ceil(max(abs(px) / 1300, abs(py) / 860))); a, b = px / n, py / n
-        geri = fare_yeri()
-        for _ in range(n):
-            s.konum(MX + a / 2, MY + b / 2, False); time.sleep(.05); U.keybd_event(0x20, 0x39, 0, 0); time.sleep(.06); U.mouse_event(2, 0, 0, 0, 0); t = time.time()
-            while (u := (time.time() - t) / (sn * YAVAS / n)) < 1:
-                e = u * u * (3 - 2 * u); s.konum(MX + a / 2 - a * e, MY + b / 2 - b * e, False); time.sleep(.006)
-            s.konum(MX - a / 2, MY - b / 2, False); time.sleep(.06); U.mouse_event(4, 0, 0, 0, 0); time.sleep(.04); U.keybd_event(0x20, 0x39, 2, 0); time.sleep(.04)
-        s.x += px / s.z; s.y += py / s.z; s.konum(*geri)
-
     def panel(s, ac):
         """Katman Kompozisyonlari paneli acik mi panelin gri tonundan (77,77,77) okunur; degilse dock simgesine tiklanir."""
-        dc = U.GetDC(0); renk = [ctypes.windll.gdi32.GetPixel(dc, *n) for n in ((1450, 290), (1380, 290))]; U.ReleaseDC(0, dc)
-        if all(abs((r >> k & 255) - 77) < 5 for r in renk for k in (0, 8, 16)) != ac: s.tik(1552, 162, .3)
+        for _ in range(3):      # arkadaki pencereye ilk tiklama bazen yalniz pencereyi one getirir
+            dc = U.GetDC(0); renk = [ctypes.windll.gdi32.GetPixel(dc, OX + n, 290) for n in (1450, 1380)]; U.ReleaseDC(0, dc)
+            if all(abs((r >> k & 255) - 77) < 5 for r in renk for k in (0, 8, 16)) == ac: return
+            s.tik(1552, 162, .3); time.sleep(.6)
 
     def comp(s, i):
         """Satir panelde tiklanip secilir, kompozisyon betikle uygulanir (paneldeki uygula simgesi 1292 katmanda 40 sn donduruyor)."""
@@ -174,8 +171,8 @@ def wireframe(p):
 def stil(p):
     s = Sahne(p, 'stil_rehberi', isit=[(720, y, .98) for y in (420, 1130, 1960, 2640, 3180, 3750, 4280)]); s.basla('stil')
     s.bek(1); s.yakin(720, 420, 0.98, 1.8); s.sn(4); s.yakin(720, 1130, 0.98)
-    for o, x in ((8.4, 230), (9.7, 550), (11, 900), (12.4, 1200)): s.sn(o); s.isaret(x, 1310, .8)      # kat renkleri soylendikce
-    for o, y in ((14.4, 1960), (16.1, 2640), (17.2, 3180), (18.2, 3750), (19.2, 4280)): s.sn(o); s.yakin(720, y, 0.98, .85)
+    for o, x in ((11.4, 230), (12.7, 550), (14, 900), (15.3, 1200)): s.sn(o); s.isaret(x, 1310, .8)      # kat renkleri soylendikce
+    for o, y in ((17.3, 1960), (19, 2640), (20.1, 3180), (21.1, 3750), (22.1, 4280)): s.sn(o); s.yakin(720, y, 0.98, .85)
     s.bitir()
 
 def web(p):
@@ -189,12 +186,14 @@ def web(p):
     s.bitir()
 
 def comps(p):
+    global YAVAS
+    YAVAS = 4       # kompozisyon degisimi 1292 katmanda saniyeler surer
     s = Sahne(p, 'web'); s.yakin(720, 450, 0.95, .5)
     s.ps('var c=app.activeDocument.layerComps;for(var i=1;i<5;i++){c[i%4].apply();app.refresh()}'); s.panel(True); s.basla('comps')     # ilk gecis yavas
     s.git(1330, 180); s.an(.15); s.comp(0); s.an(.25); s.comp(1); s.isaret(700, 200, .8)
     s.an(.42); s.comp(2); s.isaret(170, 520, .8)
     s.an(.58); s.comp(3); s.yakin(720, 1120, 0.95, 1.2); s.isaret(500, 1280, .9); s.bitir()
-    s.comp(0); s.yakin(720, 450, .95, .3); s.panel(False)
+    s.comp(0); s.yakin(720, 450, .95, .3); s.panel(False); YAVAS = 2
 
 def icsayfa(p):
     s = Sahne(p, 'web', isit=[(2260, y, .95) for y in (450, 1050, 1750, 2100, 2700, 3500)] + [(3800, 700, .95), (3800, 1500, .95)]); s.yakin(2260, 1500, 0.3, .5); s.basla('icsayfa')
@@ -221,7 +220,7 @@ def mockup(p):
     s.ps('while(app.documents.length)app.activeDocument.close(SaveOptions.DONOTSAVECHANGES)')     # degisen icerik sonraki sahneye kalmasin
 
 def kapanis(p):
-    s = Sahne(p, 'web'); s.basla('kapanis'); s.bek(2); s.yakin(2260, 1400, .34, 5); s.bitir()
+    s = Sahne(p, 'web', isit=[(2260, y, .34) for y in (2900, 2100, 1400)]); s.basla('kapanis'); s.bek(2); s.yakin(2260, 1400, .34, 5); s.bitir()
 
 
 def goruntu(p):
@@ -231,7 +230,7 @@ def goruntu(p):
         if yer: s.x, s.y, s.z = yer; s.gor()
         s.panel(bool(yer))
         p('app.refresh()'); s.konum(1000, 1060); time.sleep(3)
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'gdigrab', '-draw_mouse', '0', '-video_size', '1920x1040', '-offset_x', '0', '-offset_y', '0', '-i', 'desktop',
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'gdigrab', '-draw_mouse', '0', '-video_size', '1920x1040', '-offset_x', str(OX), '-offset_y', '0', '-i', 'desktop',
                         '-frames:v', '1', str(CIKTI / f'{ad}-katman_yapisi.png')], check=True, creationflags=0x08000000)
         if yer: s.panel(False)
 

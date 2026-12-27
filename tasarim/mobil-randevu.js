@@ -27,6 +27,7 @@ function buildMobilRandevuDoc(assets3d = null) {
   // 02. UST BAR (40..96) — 44x44 geri dugmesi + baslik + sira no
   // -------------------------------------------------------------------------
   doc.section('02_ust_bar', (g) => {
+    g.rect('zemin_pembe', { x: 0, y: 40, w: W, h: 57, fill: COLORS.hero });
     const backSize = 44;
     const backY = 46;
     g.group('buton_geri', (bb) => {

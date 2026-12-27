@@ -104,7 +104,7 @@ function drawScreenshotBox(g, slug, source, { x, y, w, h, url, dateLabel }) {
     } else {
       // Gorsel verilmezse sematik ekran yer tutucusu
       eg.custom(`yer_tutucu_${slug}`, { x: x + 1, y: y + 1, w: w - 2, h: h - 2, pad: 1 }, (ctx) => {
-        ctx.strokeStyle = 'rgba(28, 31, 30, 0.16)';
+        ctx.strokeStyle = 'rgba(18, 55, 42, 0.16)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x + 12, y + 36);

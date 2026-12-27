@@ -141,7 +141,7 @@ govde.append(par(calis('Aralık 2026', renk='666666'), '<w:spacing w:before="600
 h1('1. Konu, amaç ve tasarım fikri')
 p('Akıllı Klinik, 9 bölümü ve 4 katı olan tek binalık, hayali bir ayaktan sağlık kliniğidir. Projede bu klinik için üç web sayfası ve üç mobil ekran tasarlandı.')
 p('**Amaç:** Hasta kliniğe gelmeden önce randevusunu, hangi kata ve odaya gideceğini, asansörden odaya nasıl yürüyeceğini bilsin; tahlil sonucunu da açık bir belge olarak görebilsin.')
-p('**Tasarım fikri:** “Kliniğe gelmeden yolunuzu bilin.” Görsel dil iki kaynaktan geliyor: binalardaki yönlendirme tabelaları ve klinik belgeleri (randevu fişi, tahlil kâğıdı). Zemin kâğıt rengi, yazılar mürekkep siyahı. Renk süs olarak değil, yalnızca kat kodu olarak kullanıldı: Z gri, K1 yeşil, K2 mavi, K3 hardal. Tek istisna, acil durum notundaki kırmızıdır.')
+p('**Tasarım fikri:** “Kliniğe gelmeden yolunuzu bilin.” Görsel dil iki kaynaktan geliyor: binalardaki yönlendirme tabelaları ve klinik belgeleri (randevu fişi, tahlil kâğıdı). Giriş alanı ve sayfa başlıkları pembe, içerik zemini kâğıt rengi, yazılar ve düğmeler koyu çam yeşili. Kat renkleri süs olarak değil, yalnızca kat kodu olarak kullanıldı: Z gri, K1 yeşil, K2 mavi, K3 hardal. Kırmızı yalnız acil durum notunda var.')
 p('Hekim adları, saatler, telefon ve adres örnek veridir. Tasarımda gerçek olmayan başarı istatistiği, ödül ya da hasta yorumu kullanılmadı.')
 
 # ---- 2
@@ -175,7 +175,7 @@ gorsel(kirp('wireframe.jpg'), 'wireframe.jpg · Üç web sayfası, üç mobil ek
 # ---- 4
 h1('4. Stil rehberi')
 p('Web ve mobilin ortak kuralları tek belgede toplandı. Logo, düğme, form elemanı ve kapı tabelası gibi tekrar eden parçalar Smart Object olarak hazırlandı.')
-madde('**Renk:** Kâğıt #F4F1EA, belge #FAF8F3, mürekkep #1C1F1E; kat kodları #8C8A84, #2F6B4F, #2C5D8A, #B8862A.')
+madde('**Renk:** Karşılama pembesi #F4BFC6, kâğıt #FBF3EF, belge #FFFAF7, mürekkep #12372A; kat kodları #8C8A84, #2F6B4F, #2C5D8A, #B8862A.')
 madde('**Tipografi:** Başlık ve tabela rakamları Bahnschrift, gövde Segoe UI, oda, saat ve tablo verisi Consolas.')
 madde('**Izgara:** Web 1440 px, 12 kolon, 80 px kenar, 24 px oluk. Mobil 390 px, 4 kolon, 20 px kenar, 16 px oluk.')
 madde('**Düğme ve form:** Düğmeler normal, hover ve pasif; form elemanları normal, odak ve seçili durumlarıyla hazırlandı. Ana düğme ve form alanı yüksekliği 48 px.')
@@ -204,7 +204,7 @@ gorsel(kirp('web-comp-02_menu_acik.jpg', 0, 560), '02_menu_acik · Bölümler me
 yanyana([(kirp('web-comp-03_buton_hover.jpg', 120, 380, 720), '03_buton_hover · Birincil düğmenin üzerine gelindiğinde'),
          (kirp('web-comp-04_kat_2_secili.jpg', 760, 740), '04_kat_2_secili · Tablo 2. kata süzülüyor, kat planı açılıyor')])
 h2('Katman yapısı')
-p('Her artboard’da bölümler numaralı ve renk etiketli gruplarda: 01_ust_bar, 02_giris, 03_bugun, 04_yol_bulma… web.psd içinde 3 artboard, 197 grup ve 1092 katman var; katmanların 87’si Smart Object. Bütün katmanlar adlandırıldı.')
+p('Her artboard’da bölümler numaralı ve renk etiketli gruplarda: 01_ust_bar, 02_giris, 03_bugun, 04_yol_bulma… web.psd içinde 3 artboard, 197 grup ve 1095 katman var; katmanların 87’si Smart Object. Bütün katmanlar adlandırıldı.')
 gorsel(kirp('web-katman_yapisi.jpg', en=1700), 'web.psd · Artboard’lar, 12 kolon kılavuzu, Layer Comps ve Layers panelleri (Photoshop)', cm=13)
 
 # ---- 6

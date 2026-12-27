@@ -105,7 +105,7 @@ function drawSchematicPlaceholder(ctx, key, x, y, w, h, compact) {
 
   // Mimari maket ipucu: cok ince izometrik veya kat plani taslak cizgileri
   ctx.save();
-  ctx.strokeStyle = 'rgba(28, 31, 30, 0.14)';
+  ctx.strokeStyle = 'rgba(18, 55, 42, 0.14)';
   ctx.lineWidth = 1;
 
   if (key === 'bina-kesit') {
@@ -134,7 +134,7 @@ function drawSchematicPlaceholder(ctx, key, x, y, w, h, compact) {
       ctx.strokeStyle = FLOORS[code].color;
       ctx.lineWidth = 2.5;
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(28, 31, 30, 0.14)';
+      ctx.strokeStyle = 'rgba(18, 55, 42, 0.14)';
       ctx.lineWidth = 1;
     });
   } else {
@@ -161,7 +161,7 @@ function drawSchematicPlaceholder(ctx, key, x, y, w, h, compact) {
     // Asansorden 204'e kesik rota cizgisi
     ctx.beginPath();
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = 'rgba(28, 31, 30, 0.55)';
+    ctx.strokeStyle = 'rgba(18, 55, 42, 0.55)';
     ctx.lineWidth = compact ? 1.5 : 2;
     ctx.moveTo(px + pw * 0.14, py + ph * 0.22);
     ctx.lineTo(px + pw * 0.14, py + ph * 0.45);

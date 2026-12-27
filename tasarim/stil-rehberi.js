@@ -87,8 +87,8 @@ function buildStilRehberiDoc() {
     const railW = webSpanW(9, 4);
     let ry = 88;
     const specs = [
-      { slug: 'zemin', key: 'ZEMİN', val: '#F4F1EA · Kâğıt' },
-      { slug: 'murekkep', key: 'MÜREKKEP', val: '#1C1F1E · Ana metin' },
+      { slug: 'zemin', key: 'ZEMİN', val: '#FBF3EF · Kâğıt' },
+      { slug: 'murekkep', key: 'MÜREKKEP', val: '#12372A · Ana metin' },
       { slug: 'kose', key: 'KÖŞE', val: '2 px belge · 4 px buton' },
       { slug: 'efekt', key: 'GÖLGE / EFEKT', val: 'Yok · yalnız 1 px çizgi' },
     ];
@@ -266,7 +266,7 @@ function buildStilRehberiDoc() {
       });
 
       lg.text('panel_not', {
-        text: 'Zemin: #F4F1EA / #FAF8F3 · Kare: #1C1F1E · Artı: #FAF8F3 · Köşe: 2 px',
+        text: 'Zemin: #FBF3EF / #FFFAF7 · Kare: #12372A · Artı: #FFFAF7 · Köşe: 2 px',
         x: col1X + 28,
         y: boxY + 174,
         w: halfW - 56,
@@ -375,7 +375,7 @@ function buildStilRehberiDoc() {
       });
 
       dg.text('panel_not', {
-        text: 'Zemin: #1C1F1E · Kare: #FAF8F3 · Artı: #1C1F1E · Köşe: 2 px',
+        text: 'Zemin: #12372A · Kare: #FFFAF7 · Artı: #12372A · Köşe: 2 px',
         x: col2X + 28,
         y: boxY + 174,
         w: halfW - 56,
@@ -525,19 +525,20 @@ function buildStilRehberiDoc() {
 
     drawSwatchRow('palet_ana', 'ANA RENKLER', [
       { slug: 'ink', name: 'Mürekkep', hex: COLORS.ink, usage: 'Ana metin, birincil düğme, koyu alt bilgi, bina dolgu.' },
+      { slug: 'hero', name: 'Karşılama Pembesi', hex: COLORS.hero, usage: 'Giriş alanı, sayfa başlığı ve mobil üst bar zemini.' },
       { slug: 'bg', name: 'Kâğıt Zemin', hex: COLORS.bg, usage: 'Tüm web sayfaları ve mobil ekranların ana zemini.' },
       { slug: 'paper', name: 'Belge Kâğıdı', hex: COLORS.paper, usage: 'Randevu fişi, tahlil sonuç belgesi, girdi ve kroki zemini.' },
-    ], 4, 64);
+    ], 3, 64);
 
     drawSwatchRow('palet_notr', 'NÖTR TONLAR', [
       { slug: 'paper_alt', name: 'Kâğıt Vurgu', hex: COLORS.paperAlt, usage: 'Aktif satır, pasif buton, seçili girdi zemini.' },
-      { slug: 'ink_secondary', name: 'İkincil Metin', hex: COLORS.inkSecondary, usage: 'Açıklamalar, alt başlık (~5.8:1 kontrast).' },
+      { slug: 'ink_secondary', name: 'İkincil Metin', hex: COLORS.inkSecondary, usage: 'Açıklamalar, alt başlık (~6.1:1 kontrast).' },
       { slug: 'ink_subtle', name: 'Soluk Ayırıcı', hex: COLORS.inkSubtle, usage: 'Yalnız ayırıcı tire ve bölme glifleri.' },
-      { slug: 'ink_on_dark_muted', name: 'Koyu Üstü İkincil', hex: COLORS.inkOnDarkMuted, usage: 'Koyu alt bilgi (#1C1F1E) üstündeki metinler.' },
+      { slug: 'ink_on_dark_muted', name: 'Koyu Üstü İkincil', hex: COLORS.inkOnDarkMuted, usage: 'Koyu alt bilgi (#12372A) üstündeki metinler.' },
     ], 3, 56);
 
     const lineNote = g.text('cizgi_token_notu', {
-      text: 'İnce çizgiler (#1C1F1E saydamlık): %16 satır · %25 bölüm ayırıcı · %48 çerçeve · koyu zeminde #F4F1EA %18',
+      text: 'İnce çizgiler (#12372A saydamlık): %16 satır · %25 bölüm ayırıcı · %48 çerçeve · koyu zeminde #FBF3EF %18 · Z ve K3 rozet yazısı #0A1F17',
       x: M,
       y: cy - 12,
       w: CW,
@@ -913,7 +914,7 @@ function buildStilRehberiDoc() {
             fontSize: 14,
           }), { x: col.x, y: by + 20 });
 
-          const strokeLabel = st.stroke ? ` · Çizgi ${st.stroke.startsWith('#') ? st.stroke : '#1C1F1E %25'}` : '';
+          const strokeLabel = st.stroke ? ` · Çizgi ${st.stroke.startsWith('#') ? st.stroke : '#12372A %25'}` : '';
           rg.text(`stil_${row.tur}_${durum}`, {
             text: `Dolgu ${st.fill}${strokeLabel}`,
             x: col.x,

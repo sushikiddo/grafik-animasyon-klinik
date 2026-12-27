@@ -71,7 +71,7 @@ function buildKardiyolojiDoc(assets3d = null) {
       weight: 'bold',
       family: 'mono',
       tracking: 30,
-      color: COLORS.inkSecondary,
+      color: COLORS.ink,
       valign: 'middle',
     });
 
@@ -95,7 +95,7 @@ function buildKardiyolojiDoc(assets3d = null) {
       w: webSpanW(1, 6),
       size: 15.5,
       lineHeight: 24,
-      color: COLORS.inkSecondary,
+      color: COLORS.ink,
     });
 
     const ctaY = lead.bottom + 28;
@@ -149,7 +149,7 @@ function buildKardiyolojiDoc(assets3d = null) {
         weight: 'bold',
         family: 'mono',
         tracking: 30,
-        color: COLORS.inkSecondary,
+        color: COLORS.ink,
         valign: 'middle',
       });
       g.text(`ozet_val_${sr.slug}`, {
@@ -185,6 +185,7 @@ function buildKardiyolojiDoc(assets3d = null) {
       stroke: COLORS.lineStrong,
       strokeWidth: 1,
     });
+    g.zemin('zemin_pembe', { x: 0, y: cursorY, w: W, h: heroBottom - cursorY, fill: COLORS.hero });
   }, { layerColor: 'blue' });
   cursorY = heroBottom;
 

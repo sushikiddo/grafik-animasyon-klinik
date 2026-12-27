@@ -123,7 +123,7 @@ def isik(ad, konum, hedef, guc, boyut, renk=(1, 1, 1)):
 
 
 # Kagit renkli kesintisiz fon
-fon = mat('fon', '#E2DED5', .9)
+fon = mat('fon', '#E9D9D2', .9)
 pr = [(-14, 0)] + [(5 + 3*math.sin(math.radians(t)), 3 - 3*math.cos(math.radians(t))) for t in range(0, 91, 6)] + [(8, 14)]
 v = [(x, y, z) for y, z in pr for x in (-20, 20)]
 o = ekle('fon', v, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(len(pr)-1)], fon)
@@ -153,7 +153,7 @@ if TUR == 'web':
     e, dis = ekran(2.9, 2.9*900/1440, .02, -.0105, 1.07, kapak)
     hedef, kon, mercek = (.02, .3, .86), (-2.3, -8.6, 3.3), 66
 else:
-    mavi, kagit = mat('tabela', '#2C5D8A', .55), mat('yazi', '#F4F1EA', .7)
+    mavi, kagit = mat('tabela', '#2C5D8A', .55), mat('yazi', '#FBF3EF', .7)
     tab = bos('tabela', (.62, .62, 0), (0, 0, math.radians(8)))
     levha('tabela_govde', 1.9, 1.3, .26, .03, mavi, (0, 0, .65), tab, .012, True)
     yazi('204', .78, (-.28, -.134, .47), kagit, tab)
@@ -171,7 +171,7 @@ isik('arka', (2, 5, 7), (0, 0, .8), 180, 4)
 w = bpy.data.worlds.new('dunya')
 sc.world = w
 w.use_nodes = True
-w.node_tree.nodes['Background'].inputs[0].default_value = lin('#EFEBE2')
+w.node_tree.nodes['Background'].inputs[0].default_value = lin('#F5EBE6')
 w.node_tree.nodes['Background'].inputs[1].default_value = .45
 
 c = bpy.data.cameras.new('kamera')

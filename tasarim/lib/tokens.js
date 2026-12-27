@@ -6,23 +6,25 @@
 
 const COLORS = {
   // Zemin ve kagit yuzeyleri
-  bg: '#F4F1EA',           // Ana kagit zemini
-  paper: '#FAF8F3',        // Belge / randevu fisi yuzeyi (1 px cizgiyle ayrilir)
-  paperAlt: '#ECE8DF',     // Hafif vurgu satiri / yer tutucu zemini
-  placeholder: '#E7E3D9',  // Fotograf ve 3D render yer tutucu
+  bg: '#FBF3EF',           // Ana kagit zemini
+  hero: '#F4BFC6',         // Pembe karsilama alani: giris, sayfa basligi, mobil ust bar
+  paper: '#FFFAF7',        // Belge / randevu fisi yuzeyi (1 px cizgiyle ayrilir)
+  paperAlt: '#F5E3DE',     // Hafif vurgu satiri / yer tutucu zemini
+  placeholder: '#F0D9D3',  // Fotograf ve 3D render yer tutucu
 
   // Murekkep ve metin
-  ink: '#1C1F1E',          // Ana metin, birincil dugme, koyu alt bilgi
-  inkSecondary: '#5B5F5C', // Ikincil metin (~5.8:1 kontrast #F4F1EA uzerinde)
-  inkSubtle: '#8B8D89',    // Yalniz kucuk ayirici/tire glifleri (PSD metin katmani duz renk ister)
-  inkOnDark: '#F4F1EA',
-  inkOnDarkMuted: '#B8B5AE', // #F4F1EA'nin #1C1F1E uzerinde ~%72 karisimi (duz hex)
+  ink: '#12372A',          // Ana metin, birincil dugme, koyu alt bilgi
+  inkSecondary: '#4B6157', // Ikincil metin (~6.1:1 kontrast #FBF3EF uzerinde)
+  inkBadge: '#0A1F17',     // Yalniz Z ve K3 rozet yazisi (~5:1; ana murekkep 4:1'de kaliyor)
+  inkSubtle: '#84958C',    // Yalniz kucuk ayirici/tire glifleri (PSD metin katmani duz renk ister)
+  inkOnDark: '#FBF3EF',
+  inkOnDarkMuted: '#B7CBBF', // #FBF3EF'nin #12372A uzerinde ~%72 karisimi (duz hex)
 
-  // Ince cizgiler (#1C1F1E %15-%25 ve guclu ayirici)
-  line: 'rgba(28, 31, 30, 0.16)',
-  lineStrong: 'rgba(28, 31, 30, 0.25)',
-  lineDark: 'rgba(28, 31, 30, 0.48)',
-  lineOnDark: 'rgba(244, 241, 234, 0.18)',
+  // Ince cizgiler (#12372A %15-%25 ve guclu ayirici)
+  line: 'rgba(18, 55, 42, 0.16)',
+  lineStrong: 'rgba(18, 55, 42, 0.25)',
+  lineDark: 'rgba(18, 55, 42, 0.48)',
+  lineOnDark: 'rgba(251, 243, 239, 0.18)',
 
   // Tek uyari rengi: YALNIZ "acil durumda 112" notunda kullanilir
   emergency: '#B3261E',
@@ -33,12 +35,13 @@ const COLORS = {
   floorK2: '#2C5D8A',      // 2. Kat - mavi
   floorK3: '#B8862A',      // 3. Kat - hardal
 
+  // Ikincil metin pembe alanda ana murekkeple yazilir (#4B6157 pembede 4.2:1 kaliyor)
   // doc.js varsayilanlari icin uyumluluk adlari
-  primary: '#1C1F1E',
-  accent: '#1C1F1E',
-  border: 'rgba(28, 31, 30, 0.20)',
-  surfaceTint: '#E7E3D9',
-  white: '#FAF8F3',
+  primary: '#12372A',
+  accent: '#12372A',
+  border: 'rgba(18, 55, 42, 0.20)',
+  surfaceTint: '#F0D9D3',
+  white: '#FFFAF7',
 };
 
 // YON.md ile birebir bina verisi (web ve mobilde tek kaynak)
@@ -48,7 +51,7 @@ const FLOORS = {
     code: 'Z',
     label: 'Zemin',
     color: COLORS.floorZ,
-    textColor: COLORS.ink,
+    textColor: COLORS.inkBadge,
     short: 'Danışma · Kayıt (Z01)\nLaboratuvar (Z04)',
     legend: 'Danışma ve kayıt (Z01), Laboratuvar (Z04), Bekleme',
   },
@@ -72,7 +75,7 @@ const FLOORS = {
     code: 'K3',
     label: '3. Kat',
     color: COLORS.floorK3,
-    textColor: COLORS.ink,
+    textColor: COLORS.inkBadge,
     short: 'Görüntüleme (301–303)\nFizik Tedavi (306)',
     legend: 'Görüntüleme: röntgen, USG (301–303), Fizik Tedavi (306)',
   },

@@ -71,7 +71,7 @@ function drawImageContain(g, name, source, { x, y, w, h, fallbackKind = 'kesit',
     traceRoundRect(ctx, x, y, w, h, RADIUS.paper);
     ctx.fillStyle = COLORS.placeholder;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(28, 31, 30, 0.16)';
+    ctx.strokeStyle = 'rgba(18, 55, 42, 0.16)';
     ctx.lineWidth = 1;
 
     if (fallbackKind === 'kesit') {
@@ -99,7 +99,7 @@ function drawImageContain(g, name, source, { x, y, w, h, fallbackKind = 'kesit',
         ctx.strokeStyle = FLOORS[code].color;
         ctx.lineWidth = 3;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(28, 31, 30, 0.16)';
+        ctx.strokeStyle = 'rgba(18, 55, 42, 0.16)';
         ctx.lineWidth = 1;
       });
     } else if (fallbackKind === 'plan') {
@@ -227,8 +227,9 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
 
       // Ana yuzey ve murekkep oransal bantlari (y: 130..274)
       const baseSwatches = [
-        { slug: 'kagit', name: 'Kâğıt', hex: COLORS.bg, w: 156, textColor: COLORS.ink, stroke: COLORS.lineDark },
-        { slug: 'belge', name: 'Belge', hex: COLORS.paper, w: 96, textColor: COLORS.ink, stroke: COLORS.lineDark },
+        { slug: 'kagit', name: 'Kâğıt', hex: COLORS.bg, w: 90, textColor: COLORS.ink, stroke: COLORS.lineDark },
+        { slug: 'pembe', name: 'Pembe', hex: COLORS.hero, w: 96, textColor: COLORS.ink, stroke: null },
+        { slug: 'belge', name: 'Belge', hex: COLORS.paper, w: 66, textColor: COLORS.ink, stroke: COLORS.lineDark },
         { slug: 'yer_tutucu', name: 'Taş', hex: COLORS.placeholder, w: 72, textColor: COLORS.ink, stroke: COLORS.lineStrong },
         { slug: 'murekkep', name: 'Mürekkep', hex: COLORS.ink, w: 110, textColor: COLORS.paper, stroke: null },
         { slug: 'ikincil', name: 'İkincil', hex: COLORS.inkSecondary, w: 66, textColor: COLORS.paper, stroke: null },
@@ -526,12 +527,12 @@ function buildMoodboardDoc({ binaKesit = null, katPlan = null, acibadem = null }
           const px = sx + 2 + rng() * (sw - 4);
           const py = dy + 2 + rng() * (dh - 4);
           const alpha = 0.02 + rng() * 0.05;
-          ctx.fillStyle = rng() > 0.5 ? `rgba(28, 31, 30, ${alpha.toFixed(3)})` : `rgba(140, 128, 108, ${alpha.toFixed(3)})`;
+          ctx.fillStyle = rng() > 0.5 ? `rgba(18, 55, 42, ${alpha.toFixed(3)})` : `rgba(140, 128, 108, ${alpha.toFixed(3)})`;
           ctx.fillRect(px, py, rng() > 0.7 ? 2 : 1, 1);
         }
 
         // Ince milimetrik kagit izgarasi (sol yari)
-        ctx.strokeStyle = 'rgba(28, 31, 30, 0.06)';
+        ctx.strokeStyle = 'rgba(18, 55, 42, 0.06)';
         ctx.lineWidth = 1;
         for (let gx = sx + 20; gx < sx + 240; gx += 20) {
           ctx.beginPath();

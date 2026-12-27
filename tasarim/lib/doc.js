@@ -295,6 +295,12 @@ class GroupBuilder {
     }, { opacity, cizim: shadow ? null : { tip: 'kutu', x, y, w, h, r, fill, stroke, strokeWidth, dash } });
   }
 
+  // Boyu bolum bitince belli olan zemin: grubun en altina girer
+  zemin(name, o) {
+    this.rect(name, o);
+    this.node.children.unshift(this.node.children.pop());
+  }
+
   circle(name, {
     cx,
     cy,
@@ -648,7 +654,7 @@ class GroupBuilder {
           : Math.max(0, r - inset);
         ctx.save();
         traceRoundRect(ctx, x + inset, y + inset, w - inset * 2, h - inset * 2, innerR);
-        ctx.strokeStyle = 'rgba(28, 31, 30, 0.10)';
+        ctx.strokeStyle = 'rgba(18, 55, 42, 0.10)';
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.restore();

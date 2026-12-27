@@ -96,7 +96,7 @@ function drawBreadcrumb(g, items, { x, y }) {
         size: 12.5,
         lineHeight: 16,
         weight,
-        color: isLast ? COLORS.ink : COLORS.inkSecondary,
+        color: COLORS.ink,
         valign: 'middle',
       });
       bx += Math.ceil(m.width);
@@ -681,7 +681,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       w: 460,
       size: 15.5,
       lineHeight: 24,
-      color: COLORS.inkSecondary,
+      color: COLORS.ink,
     });
 
     const btnY = desc.bottom + 32;
@@ -745,7 +745,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         weight: 'bold',
         family: 'mono',
         tracking: 30,
-        color: COLORS.inkSecondary,
+        color: COLORS.ink,
       });
       g.text(`ozet_deger_${f.slug}`, {
         text: f.val,
@@ -831,7 +831,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
             w: railW - 38,
             size: 12,
             lineHeight: 16,
-            color: COLORS.inkSecondary,
+            color: COLORS.ink,
           });
 
           if (idx < floorOrder.length - 1) {
@@ -860,7 +860,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         x: hintX,
         y: hintY,
         size: 16,
-        color: COLORS.inkSecondary,
+        color: COLORS.ink,
         strokeWidth: 1.5,
       });
       hi.text('ipucu_yazi', {
@@ -870,7 +870,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
         h: 16,
         size: 12,
         lineHeight: 16,
-        color: COLORS.inkSecondary,
+        color: COLORS.ink,
         valign: 'middle',
       });
     }, { opened: false });
@@ -886,6 +886,7 @@ function buildWebDoc(mobilePreviewCanvas = null, assets3d = null) {
       stroke: COLORS.lineStrong,
       strokeWidth: 1,
     });
+    g.zemin('zemin_pembe', { x: 0, y: cursorY, w: W, h: heroBottom - cursorY, fill: COLORS.hero });
   }, { layerColor: 'blue' });
   cursorY = heroBottom;
 

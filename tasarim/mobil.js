@@ -11,6 +11,7 @@ const { katRozeti } = require('./lib/bilesenler');
 
 function addMobileStatusBar(doc) {
   doc.section('01_durum_cubugu', (g) => {
+    g.rect('zemin_pembe', { x: 0, y: 0, w: SPACE.mobileWidth, h: 40, fill: COLORS.hero });
     g.text('saat', {
       text: '09:41',
       x: 24,
@@ -133,6 +134,7 @@ function buildMobileDoc(assets3d = null) {
   // 02. UST BAR (40..98) — solda 44x44 hamburger, sagda 44x44 bildirim
   // -------------------------------------------------------------------------
   doc.section('02_ust_bar', (g) => {
+    g.rect('zemin_pembe', { x: 0, y: 40, w: W, h: 59, fill: COLORS.hero });
     const btnSize = 44;
     const btnY = 47;
 
@@ -179,7 +181,7 @@ function buildMobileDoc(assets3d = null) {
       size: 12,
       lineHeight: 15,
       family: 'mono',
-      color: COLORS.inkSecondary,
+      color: COLORS.ink,
     });
 
     // Sag: bildirim dugmesi (44x44 dokunma alani)

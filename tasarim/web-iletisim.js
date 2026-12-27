@@ -63,7 +63,7 @@ function buildIletisimDoc(assets3d = null) {
       w: webSpanW(1, 7),
       size: 15.5,
       lineHeight: 24,
-      color: COLORS.inkSecondary,
+      color: COLORS.ink,
     });
 
     // 3 sutunlu somut iletisim seridi (Kolon 1-4 / 5-8 / 9-12)
@@ -127,7 +127,7 @@ function buildIletisimDoc(assets3d = null) {
           weight: 'bold',
           family: 'mono',
           tracking: 40,
-          color: COLORS.inkSecondary,
+          color: COLORS.ink,
         });
         if (blk.badge) {
           placeFloorBadge(ig, `rozet_${blk.slug}`, { code: blk.badge, x: bx, y: stripY + 42 });
@@ -168,6 +168,7 @@ function buildIletisimDoc(assets3d = null) {
       stroke: COLORS.lineStrong,
       strokeWidth: 1,
     });
+    g.zemin('zemin_pembe', { x: 0, y: cursorY, w: W, h: heroBottom - cursorY, fill: COLORS.hero });
   }, { layerColor: 'blue' });
   cursorY = heroBottom;
 
